@@ -21,3 +21,4 @@ This project builds upon the existing HFSS/PyAEDT research workflow available in
 - Atharva Gado
 - Nick Nachtmann
 - Chenchen Wang
+- Don Lee
