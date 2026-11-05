@@ -1,0 +1,11 @@
+.venv/
+.ruff_cache/
+*.egg-info/
+__pycache__/
+*.pyc
+.DS_Store
+.cursor/
+
+# Per-task Slurm output; collect.py merges results/parts/ into results/sweep.csv.
+results/parts/
+slurm/logs/*.out
