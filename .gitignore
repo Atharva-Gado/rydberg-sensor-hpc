@@ -6,6 +6,14 @@ __pycache__/
 .DS_Store
 .cursor/
 
-# Per-task Slurm output; collect.py merges results/parts/ into results/sweep.csv.
+# Per-task Slurm output. collect.py can still merge results/parts/ into results/sweep.csv.
 results/parts/
 slurm/logs/*.out
+
+# Batch directories and charts are generated locally or returned by a teammate.
+runs/
+analysis/
+
+# Lab machine paths stay out of git. Copy the examples and edit those copies.
+simulations/hfss_config.json
+simulations/lab_hfss.py
