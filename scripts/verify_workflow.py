@@ -56,14 +56,13 @@ def main() -> int:
 
 def _check_readme() -> None:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    check(COMPARISON_TIME_DEFINITION in text, "README states the comparison clock")
-    check("not_computable" in text, "README names not_computable")
+    check("docs/USER_GUIDE.md" in text, "README links to the user guide")
     check(
-        "python3 scripts/run_sweep.py --mode fake --concurrency 1 --run-id mac-fake-c1" in text,
-        "README has the Mac sweep command",
+        "python3 scripts/sweep.py smoke --mode fake --cluster euler "
+        "--partition instruction --time 00:30:00 --mem 2G" in text,
+        "README starts from the Euler fake smoke command",
     )
-    check("bash slurm/submit_sweep.sh" in text, "README has the cluster submit command")
-    check("python3 scripts/analyze_runs.py" in text, "README has the analysis command")
+    check("instruction" in text, "README marks instruction as an example")
 
 
 def _check_single_process(snapshot_fake: bytes) -> None:
@@ -867,8 +866,16 @@ def _check_docs() -> None:
     check("partition=shared" not in array, "array script does not pin a partition")
     check("instruction" in guide and "sinfo" in guide, "guide says to confirm the partition")
     check("another scheduler" in guide, "guide covers a non-Slurm lab")
-    check("--cluster chtc" in readme and "--cluster chtc" in guide, "docs send real HFSS to CHTC")
+    check("--cluster chtc" in guide, "user guide sends real HFSS to CHTC")
+    check("If the lab uses Slurm" in guide, "user guide has a Slurm section")
     check("HTCondor" in guide, "guide covers HTCondor")
+    check("not_computable" in guide, "user guide names not_computable")
+    check(
+        "python3 scripts/run_sweep.py --mode fake --concurrency 1 --run-id mac-fake-c1" in guide,
+        "user guide has the local sweep command",
+    )
+    check("bash slurm/submit_sweep.sh" in guide, "user guide has the single-cap submit command")
+    check("python3 scripts/analyze_runs.py" in guide, "user guide has the analysis command")
     check(
         "does not send an Euler job to CHTC" in sweep_cli,
         "help says cluster does not transfer the job",
