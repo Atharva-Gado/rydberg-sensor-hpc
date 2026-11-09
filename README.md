@@ -16,18 +16,68 @@ Develop an automated simulation workflow to evaluate geometry variations and ide
 
 Performance will be evaluated through design quality, simulation throughput, and total execution time.
 
-## Reference Design
+The plan is in [docs/implementation-plan.md](docs/implementation-plan.md). Research background: the existing [Biehler Research project](https://github.com/JMillin/Biehler-Research).
 
-The target device is a silicon photonic crystal receiver for Rydberg-atom RF sensing at 37.4 GHz, which concentrates the microwave field in a slot waveguide to strengthen coupling to the atoms ([Nature Communications Engineering, 2025](https://www.nature.com/articles/s44172-025-00408-3)).
+## What this branch runs today
 
-- Baseline geometry: triangular hole lattice (a = 2 mm, d = 1 mm) in 1.5 mm silicon (ε_r ≈ 11.7, assumed) with a 0.5 mm central slot, an 18 mm input taper, a 10-cell slow-wave transition, and 0.5 mm borosilicate windows on both faces.
-- Design variables: diameters and in-plane positions of holes near the slot, placement of the rows bordering the channel, and the coupler / slow-wave transition profile. 
-- Objective: maximize the Gaussian-weighted, volume-averaged |E_y|² over a fixed sensing region, normalized to a reference field and reported in dB.
-- Uniformity: tracked as a second objective to map the gain–uniformity tradeoff before setting a uniformity constraint.
+This branch is the earlier HFSS sweep, not the openEMS workflow above. HFSS computes the electric field for one geometry. Python passes each slot width into that solve, stores the returned field, and draws the comparison. Bash is the Slurm script that starts those jobs. Slurm is what lets different designs run at the same time, up to a concurrency cap.
 
-## Research Background
+The performance we report is batch duration, speedup against concurrency 1, and throughput. Speedup and throughput use the time from the first job start to the last job end. That interval can still include waiting between jobs. The time from submission to the last job end is reported separately and is not used for speedup or throughput.
 
-Based on the existing [Biehler Research project](https://github.com/JMillin/Biehler-Research).
+Full instructions: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
+## Quick start
+
+The group develops and analyzes on Euler. Real HFSS runs on CHTC. `--cluster` records that site. It does not send a job from the machine you are logged in to onto the other cluster.
+
+Local placeholder campaign, on your own macOS or Linux computer. Re-running keeps the previous results:
+
+```bash
+python3 scripts/sweep.py demo
+```
+
+Shared fake test. SSH to Euler, confirm the partition with `sinfo`, then run it there. `instruction` is only an example for a course account:
+
+```bash
+python3 scripts/sweep.py smoke --mode fake --cluster euler --partition instruction --time 00:30:00 --mem 2G
+```
+
+Real HFSS, from the CHTC login environment, after the Euler fake test passes. Replace `LAB_PARTITION`, the time, and the memory with the values the lab confirms. One 0.5 mm design:
+
+```bash
+python3 scripts/sweep.py smoke --mode hfss --cluster chtc --partition LAB_PARTITION --time 01:00:00 --mem 8G --config simulations/hfss_config.json
+```
+
+Report, on Euler, after the complete CHTC run directories have been copied back:
+
+```bash
+python3 scripts/sweep.py report runs/<chtc-run-a> runs/<chtc-run-b>
+```
+
+`python3 scripts/sweep.py --help` lists every command, the arguments it requires, and a copy-paste example.
+
+## Handoff TODO
+
+- [ ] **Share the branch** — Owner: everyone. Done when this branch is on the shared remote and each person can use that same copy on Euler.
+- [ ] **Connect the lab adapter** — Owner: HFSS license holder. Done when `simulations/lab_hfss.py` implements `run_slot` and the `TODO(lab)` markers for the runner, model, design, setup, and output fields are filled in. Each parallel job uses its own `jobs/NNNN/work` directory and does not write a shared `.aedt`.
+- [ ] **Fill the model and license environment** — Owner: HFSS license holder. Done when `simulations/hfss_config.json` names that adapter and the real model, design, and setup, and the CHTC compute-node Python and HFSS software names have been confirmed with the lab.
+- [ ] **Confirm the CHTC scheduler** — Owner: HFSS license holder. Done when they provide one successful submit example: the scheduler name, the command or submit file, and the run directory it produced. Slurm and HTCondor are both described in the user guide until that example exists.
+- [ ] **Euler fake smoke** — Owner: everyone. Done when each person has logged in to Euler and `python3 scripts/sweep.py smoke --mode fake --cluster euler` finishes with `complete=yes` and `data_label=FAKE`. Confirm the partition with `sinfo` first.
+- [ ] **CHTC HFSS smoke** — Owner: HFSS license holder. Done when one 0.5 mm design finishes on CHTC with status `OK` and real field values, recorded as `--cluster chtc`.
+- [ ] **CHTC benchmark** — Owner: HFSS license holder. Done when that same design list, model, and per-job resources have been run on CHTC at caps 1, 2, and 4, in that order. Compare 1 and 2 when the license only covers two. Each cap is collected as complete before the next cap is submitted.
+- [ ] **Return the run directories** — Owner: HFSS license holder. Done when the whole `runs/<run_id>/` tree for the smoke test and every cap is on Euler, including `manifest.json`, `collection.json`, and every `jobs/NNNN/`.
+- [ ] **Produce the report** — Owner: analysis lead. Done when, on Euler, `python3 scripts/sweep.py report` prints the comparison table, the chart, and any excluded run.
+
+## Verification status
+
+| Check | Where | Status |
+| --- | --- | --- |
+| Local `demo` and `report` | this Mac | Verified on 2026-11-09. Eight widths match `results/fake_sweep.csv`. Charts are labeled `FAKE`. A second demo keeps the first run directories. |
+| `verify_workflow.py` | this Mac | Verified on 2026-11-09, including the previous compatibility checks. |
+| Simulated Slurm | this Mac | Verified on 2026-11-09 with a stand-in `sbatch`. Smoke submits one job. Benchmark waits for each cap. A failed cap stops the campaign. An Euler `fake` dry run does not submit. `hfss` aimed at Euler, or with no cluster, stops before a run directory and before submit. A CHTC-labeled run and an Euler `fake` run produce separate charts. |
+| Python older than 3.11 | login and compute node | The message is in `scripts/sweep.py` and `slurm/sweep_array.sh`. This Mac is Python 3.14, so that branch was not executed here. |
+| Real Euler `fake` smoke | Euler login `euler-login-1` and compute node `euler04` | Verified on 2026-11-09 as `ylee965`, Slurm job 114294, partition `instruction`, one `FAKE` row at 0.5 mm. Each other person still runs the same command on the shared copy. |
+| Real CHTC HFSS smoke and benchmark | CHTC | Not run. The HFSS license holder still has to provide the scheduler, the HFSS settings, and the completed run directories. |
 
 ## Team
 
@@ -36,113 +86,65 @@ Based on the existing [Biehler Research project](https://github.com/JMillin/Bieh
 - Chenchen Wang
 - Don Lee
 
-## Local single-task validation
+## Batch workflow
 
-The paired evaluator also supports direct execution on an x86_64 Linux host
-without Slurm. See [local setup and validation](docs/local-validation.md) for the
-user-level runtime installer, baseline verification command, and validation scope.
+One slot width is one job. Each job writes its own result, log, and start/end times. A run directory is one concurrency setting. Concurrency 1 is the baseline. The HFSS license holder sets the real caps from the number of licenses that can run at once. Comparing 1 and 2 is enough when 4 is not available.
 
-## Campaign scheduling and benchmarking
+`fake` mode runs the existing placeholder fields and marks every output `FAKE`. `hfss` mode calls the lab adapter. If the config is missing, the adapter fails, or the fields are invalid, the job is `ERROR` and is recorded. It does not switch back to placeholder fields.
 
-The [complete scheduling results](report/scheduling-results/summary.md) bring
-together baseline reproduction and all three benchmark studies, including
-English figures, interpretation, limitations, and links to local evidence.
+A run joins a speedup comparison only when its mode, design list, simulation settings, timing source, cluster, and per-job resources match the baseline, every design succeeded once, and every job has a start and an end. Otherwise the metric is `not_computable`. A shorter incomplete run is not counted as a speedup. Local placeholder runs, Euler `fake` runs, and CHTC runs stay in separate groups, so their times are not mixed. `job_elapsed_s` is how long one job ran; it is not the batch comparison time.
 
-`run_campaign.py` supports serial execution, fixed batches, static block/cyclic
-queues, and dynamic refill,
-with persistent task state, explicit failure handling, and restart recovery.
-See [campaign usage and experiment design](docs/campaigns.md) for commands,
-the candidate/result interface, and metric definitions.
+Checked-in examples from the single-process commands stay in `results/fake_sweep.csv` and `results/sweep.csv`. Batch output goes in `runs/<run_id>/` and is what gets handed back:
 
-The executor already calls the paired openEMS pipeline used in the real
-benchmarks. A [candidate/feedback file interface](docs/campaigns.md#task-input-and-lees-interface)
-is available for Lee's search code, with a documented round-based handoff.
-This branch's measured studies do not exercise Lee's algorithm. Separate
-[adaptive integration work](https://github.com/Atharva-Gado/rydberg-sensor-hpc/blob/feature/adaptive-scheduler-integration/docs/INTEGRATION.md)
-exists on another branch and has not been merged or validated here. This branch's
-dynamic FIFO dispatches a fixed candidate list; it does not generate new designs or
-accept candidates added during a campaign. The benchmark runs use a local Linux
-CPU server and do not measure CHTC, Slurm queue behavior, or GPU acceleration.
+```text
+runs/<run_id>/
+  manifest.json          mode, concurrency, submit time, design-list hash, settings, execution
+  design_list.csv        the exact list this run used
+  config.json            hfss only; the config that was submitted
+  jobs/0001/meta.json    job id, width, start, end, status, Slurm id
+  jobs/0001/result.csv   one physics row
+  jobs/0001/log.txt      includes this job's private work_dir
+  jobs/0001/work/        private writable directory; do not share one .aedt across jobs
+  sweep.csv              merged rows, including failures
+  collection.json        missing, duplicate, and failed jobs
+```
 
-The completed course-scale experiment ran four real evaluations per strategy
-with two slots, four solver threads per evaluation, and an eight-CPU budget:
+`results/parts/` and `python3 scripts/collect.py` still merge a folder of one-row files into `results/sweep.csv`. New campaigns use `--run`.
 
-| Strategy | Makespan | Speedup vs serial |
-|---|---:|---:|
-| Serial | 40.30 min | 1.00× |
-| Fixed batches | 23.51 min | 1.71× |
-| Dynamic refill | 20.15 min | 2.00× |
+Placeholder charts are titled and badged `FAKE`.
 
-Dynamic refill reduced makespan by 14.3% relative to fixed batches in this trial.
-All 12 evaluations completed successfully and all 16 software tests passed.
-See the [report and figures](report/scheduling-benchmark-v1/report.md) and
-[raw evidence](results/scheduling-benchmark-v1/README.md).
-These are coarse-grid scheduling results. One fixed-batch objective differed
-from serial by 0.0169%, exceeding the strict 0.01% consistency threshold; the
-report retains that failed check and the differing solver stopping steps.
+## Low-level commands
 
-## Extended coarse-grid scheduling study
+These stay available for debugging. `python3 scripts/sweep.py` is the command to use.
 
-The v2 study completed **26 campaigns and 312 real evaluations** using six
-geometries, three input orders and two campaign repetitions per configuration.
-The reported scheduling comparison includes 24 campaigns using six slots ×
-eight solver threads on 48 physical CPU cores. Two alternative-allocation
-campaigns are shown separately as a [supplementary test](report/scheduling-benchmark-v2/summary.md#supplementary-allocation-test), outside the main conclusions. The table shows mean campaign time in minutes:
+### Mac test
 
-| Input order | Batch | Static block | Static cyclic | Dynamic FIFO |
-|---|---:|---:|---:|---:|
-| grouped | 3.32 | 4.18 | 3.35 | 2.67 |
-| interleaved | 4.37 | 4.12 | 4.26 | 3.79 |
-| shuffled | 4.18 | 3.46 | 3.82 | 3.59 |
+From the repository root, after `sh scripts/bootstrap_venv.sh` (or `python3 -m pip install -r requirements-analysis.txt` if you only need the plots):
 
-Dynamic reduced mean makespan by 36.0% versus static block for grouped inputs.
-For the single fixed shuffled permutation tested, static block had a slightly
-lower observed mean than dynamic. The two coarse
-repetitions reuse that same permutation; they are not independent random orders.
+```bash
+python3 scripts/run_one.py 0.5
+python3 scripts/run_one.py --list simulations/slot_widths.csv
 
-All 312 evaluations passed their solver stopping checks, and all 26 software
-tests passed. Two repetitions reveal substantial timing variation in some
-configurations and do not establish a general scheduling winner. The strict
-0.01% objective-consistency check failed (maximum difference 0.1214%); the report
-preserves that failure. These coarse geometries and meshes are for scheduling
-measurements only; fine-model experiments require explicit user approval.
+python3 scripts/run_sweep.py --mode fake --concurrency 1 --run-id mac-fake-c1 --list simulations/slot_widths.csv
+python3 scripts/run_sweep.py --mode fake --concurrency 2 --run-id mac-fake-c2 --list simulations/slot_widths.csv
+python3 scripts/run_sweep.py --mode fake --concurrency 4 --run-id mac-fake-c4 --list simulations/slot_widths.csv
+python3 scripts/analyze_runs.py --runs runs/mac-fake-c1 runs/mac-fake-c2 runs/mac-fake-c4 --output analysis/mac-fake
+```
 
-See the [results summary and presentation wording](report/scheduling-benchmark-v2/summary.md),
-[report and figures](report/scheduling-benchmark-v2/report.md),
-[parameter choices and protocol](docs/scheduling-study-v2.md), and
-[retained evidence](results/scheduling-benchmark-v2/README.md).
+Open `analysis/mac-fake/comparison.png` and `analysis/mac-fake/comparison.csv`. These rows are placeholder fields, not HFSS. The wall-clock speedup will be noisy because each placeholder job is tiny; `python3 scripts/verify_workflow.py` checks the speedup math on a known 10-second schedule and writes `analysis/synthetic-speedup/`.
 
-## Single-run comparison at baseline mesh spacing
+`python3 scripts/run_one.py --list` rewrites `results/fake_sweep.csv` with the same placeholder table. `python3 scripts/collect.py` still reads `results/parts/` when you have that older layout.
 
-The v3 experiment completed **13 campaigns and 156 evaluations** in approximately
-20 hours 3 minutes. It retains the v2 geometries, twelve-task workloads, three
-input orders and 48-core pool, changing only the global and slot mesh spacings
-to 0.125 mm and 0.0625 mm. Each configuration ran once; the following times are
-individual observations in minutes, without campaign averages or error bars.
-The reported scheduling comparison includes 12 campaigns using six slots and
-eight threads per task. The extra alternative-allocation campaign remains
-in the [supplementary test](report/scheduling-benchmark-v3/report.md#supplementary-allocation-test), outside the main conclusions.
+### One cluster cap
 
-| Input order | Batch | Static block | Static cyclic | Dynamic FIFO |
-|---|---:|---:|---:|---:|
-| grouped | 78.22 | 101.99 | 79.28 | 77.32 |
-| interleaved | 107.44 | 98.83 | 108.86 | 95.15 |
-| shuffled | 100.65 | 91.45 | 79.63 | 99.57 |
+`bash slurm/submit_sweep.sh` submits a single cap and returns immediately. It does not wait for that cap before you submit another, and it does not pick a partition, time limit, or memory for you. It also does not apply the high-level HFSS guard: `--cluster` still only records the site, and the job is submitted by the scheduler where you run the script. For a real HFSS cap, run it from CHTC and pass `--cluster chtc`. Confirm that cluster's partition with its own `sinfo` or lab instructions. `instruction` is an Euler course-account example, not a CHTC setting.
 
-Dynamic reduced makespan relative to batch by 1.1%, 11.4% and 1.1%, respectively.
-It reduced grouped makespan by 24.2% relative to static block, while static
-cyclic had the lowest observed time for the single fixed shuffled permutation
-tested. No additional shuffled permutations were sampled on either mesh, so this
-ranking does not establish which policy is usually best for random input orders.
-The finer mesh does not reproduce every coarse-grid policy ranking or benefit.
+```bash
+bash slurm/submit_sweep.sh --run-id chtc-c1 --mode hfss --config simulations/hfss_config.json --concurrency 1 --list simulations/slot_widths.csv --cluster chtc --partition LAB_PARTITION --time 01:00:00 --mem 8G
+```
 
-All 312 reference/silicon solves passed their stopping checks; raw inputs and
-objective records were audited. The strict 0.01% objective-consistency check
-failed with a maximum relative difference of 0.01735%, retained in the report.
-One run per configuration cannot establish statistical superiority. The baseline
-mesh spacing does not establish mesh convergence or restore the original
-baseline geometry.
+The official comparison path is `python3 scripts/sweep.py benchmark` on CHTC, which uses the same resources for every cap and submits the next cap only after the previous one is complete.
 
-See the [completed report and English figures](report/scheduling-benchmark-v3/report.md),
-[v3 protocol](docs/scheduling-study-v3.md), and
-[retained evidence](results/scheduling-benchmark-v3/README.md).
+## Background
+
+This project builds upon the existing HFSS/PyAEDT research workflow available in the [Biehler Research repository](https://github.com/JMillin/Biehler-Research).

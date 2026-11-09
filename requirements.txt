@@ -1,1 +1,2 @@
-# run_one.py uses the Python standard library only.
+# Sweep jobs use the Python standard library plus the lab HFSS/PyAEDT stack.
+# Laptop plots use requirements-analysis.txt.

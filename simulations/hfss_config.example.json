@@ -1,0 +1,6 @@
+{
+  "adapter": "simulations/hfss_adapter_template.py:run_slot",
+  "model": "REPLACE_WITH_AEDT_OR_HFSS_PROJECT",
+  "setup": "REPLACE_WITH_ANALYSIS_SETUP",
+  "design": "REPLACE_WITH_HFSS_DESIGN_NAME"
+}
