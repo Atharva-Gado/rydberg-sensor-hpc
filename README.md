@@ -1,20 +1,24 @@
-# Parallel Optimization of Rydberg Vapor Cells
+# Parallel Simulation and Optimization of Rydberg Sensor Cells
 
-This EMA 759 final project develops an automated, high throughput workflow for studying Rydberg quantum sensor vapor-cell geometries using ANSYS HFSS and PyAEDT.
+EMA 759 course project investigating glass vapor-cell geometries for Rydberg quantum sensors using **openEMS** and **CHTC**.
 
-## Aim
+## Objective
 
-Our goal is to:
+Develop an automated simulation workflow to evaluate geometry variations and identify designs that improve sensor performance.
 
-- Parameterize the vapor-cell geometry.
-- Automate HFSS model generation and simulation.
-- Evaluate multiple designs concurrently where computing resources and licensing permit.
-- Measure electric-field enhancement and uniformity inside the vapor cell.
-- Identify promising geometries while analyzing computational performance and throughput.
+## Approach
 
-## Background
+- Parameterize cell geometries and run electromagnetic simulations in openEMS.
+- Execute independent simulations concurrently on CHTC.
+- Use dynamic scheduling to launch new simulations as resources become available.
+- Apply adaptive search to select new designs using completed simulation results.
+- Compare predefined and adaptive searches under matched simulation and resource budgets.
 
-This project builds upon the existing HFSS/PyAEDT research workflow available in the [Biehler Research repository](https://github.com/JMillin/Biehler-Research).
+Performance will be evaluated through design quality, simulation throughput, and total execution time.
+
+## Research Background
+
+Based on the existing [Biehler Research project](https://github.com/JMillin/Biehler-Research).
 
 ## Team
 

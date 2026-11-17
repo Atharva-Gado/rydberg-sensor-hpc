@@ -1,71 +1,83 @@
-# HFSS Parameter-Sweep Implementation Plan
+# openEMS Simulation and Optimization Plan
 
 ## Aim
 
-Automate geometry variations of the lab's HFSS model, run independent
-simulation cases concurrently, and compare their sensor-performance
-metrics and total computational time.
+Automate electromagnetic simulations of glass vapor-cell geometries for
+Rydberg quantum sensors using openEMS and CHTC. Compare predefined
+parameter sweeps with adaptive design search, including the effects of
+dynamic scheduling on computational performance.
 
-We will build on the existing research workflow:
+Research background:
 https://github.com/JMillin/Biehler-Research
 
-## Current status
+## Required Inputs
 
-- Team repository created.
-- Awaiting the baseline HFSS/Workbench project and its dependencies.
-- Simulation automation and cluster execution are not yet validated.
-
-## Inputs needed from the lab
-
-- Working project, associated files, and Ansys version.
-- Existing automation and cluster submission scripts.
+- Baseline geometry, materials, excitation, and boundary conditions.
 - Geometry parameter names, units, ranges, and constraints.
-- Solver setup, mesh/convergence settings, and frequency range.
-- Definition of the sensing region and performance metrics.
-- Reference results for a baseline case.
-- Confirmation of permitted compute locations and license concurrency.
+- Frequency range, mesh settings, and convergence criteria.
+- Sensing-region definition and optimization objective.
+- Available reference results for model validation.
+- CHTC execution environment and resource limits.
 
-## Planned workflow
+## Implementation Workflow
 
-1. Reproduce the baseline simulation without changing its settings.
+1. Build and validate a baseline openEMS model.
 2. Automate one case: set parameters, solve, and export metrics.
-3. Generate independent case folders from a parameter table.
-4. Run a small sequential sweep and verify its results.
-5. Run the same cases concurrently within resource and license limits.
-6. Collect results, failures, and timings into a summary table.
+3. Generate isolated case directories from a parameter table.
+4. Verify a small sequential sweep.
+5. Execute independent cases concurrently on CHTC.
+6. Implement a dynamic work queue that replenishes available capacity.
+7. Connect adaptive search to select candidates using completed results.
+8. Collect metrics, resource usage, failures, and timings.
 
-Each case will have its own project copy and output directory.
-The original lab project will remain unchanged.
+Each simulation will use its own working directory.
+The baseline model will remain unchanged.
 
-## Proposed automation components
+## Software Components
 
-- Case generator: read parameters and prepare isolated case folders.
-- Case runner: apply parameters, launch the solve, and export results.
-- Submission wrapper: request resources and launch cases on the
-  confirmed computing platform.
-- Result collector: combine metrics, runtime, and completion status.
+- **Case generator:** validate parameters and prepare case directories.
+- **Case runner:** generate the model, execute openEMS, and export results.
+- **Scheduler:** manage submissions, concurrency limits, and job states.
+- **Adaptive search:** propose new designs from completed evaluations.
+- **Result collector:** consolidate objectives, convergence, and timing data.
 
-The scripting interface will be selected after inspecting the
-existing project and installed Ansys environment.
+The runner will accept a parameter set and return a case identifier,
+performance metric, convergence status, runtime, and any error details.
 
 ## Verification
 
-- Compare the automated baseline with the lab's reference result.
-- Confirm that parameter changes produce the intended geometry.
-- Check solver convergence and exported metric definitions.
-- Compare sequential and concurrent results using agreed tolerances.
-- Flag failed cases rather than treating missing results as valid data.
+- Check mesh convergence for the baseline model.
+- Compare with available reference results under equivalent physical settings.
+- Confirm parameter changes produce valid, intended geometries.
+- Verify sensing-region and objective calculations.
+- Compare sequential and concurrent outputs within agreed tolerances.
+- Record failed or unconverged cases explicitly; never treat them as valid results.
 
-## Performance study
+## Performance Study
 
-Use the same fixed set of cases for sequential and concurrent runs.
+Compare three configurations:
 
-Record:
-- Number of simultaneous simulations.
-- CPUs and memory allocated per simulation.
-- Software version and solver settings.
-- Per-case runtime and total campaign completion time.
+1. Predefined designs executed in fixed batches.
+2. The same predefined designs executed with dynamic scheduling.
+3. Adaptive design selection combined with dynamic scheduling.
+
+Keep parameter bounds, solver accuracy, evaluation budgets, and total
+resource limits consistent. Count initial exploratory evaluations within
+the adaptive-search budget and record failed attempts separately.
+
+Measure:
+
+- Best objective value versus completed evaluations and elapsed time.
+- Total campaign completion time.
+- Completed simulations per unit time.
+- Allocated-resource utilization.
+- Per-case runtime and peak memory usage, where available.
 - Queue wait time separately from execution time.
-- Completed cases per unit time and failed-case count.
+- Failure count and retry cost.
 
-Campaign speedup = sequential campaign time / concurrent campaign time.
+For a fixed set of designs, also test the trade-off between CPUs per
+simulation and the number of concurrent simulations.
+
+Campaign speedup is the sequential execution time divided by concurrent
+execution time for the same cases. Adaptive-search benefits will be
+reported separately as design quality achieved within a fixed budget.
