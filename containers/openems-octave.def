@@ -1,0 +1,33 @@
+Bootstrap: docker
+From: ubuntu:22.04
+
+%labels
+    Description "openEMS and Octave environment for initial simulation tests"
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        software-properties-common ca-certificates
+
+    add-apt-repository -y universe
+    apt-get update
+
+    apt-get install -y --no-install-recommends \
+        openems octave octave-openems \
+        gnuplot-nox fonts-dejavu-core python3
+
+    mkdir -p /opt/openems-info
+    dpkg-query -W > /opt/openems-info/packages.txt
+    apt-get clean
+
+%environment
+    export OMP_NUM_THREADS=2
+    export OPENBLAS_NUM_THREADS=1
+
+%test
+    command -v openEMS
+    octave --no-gui --quiet --eval "disp(version);"
+
