@@ -1,0 +1,21 @@
+{
+  "status": "completed",
+  "worker_pid": 221487,
+  "worker_token": "16196293",
+  "cpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "started_at": 1795403006.4617307,
+  "objective": 5.3567529864955175,
+  "exit_code": 0,
+  "result_path": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p0/attempt-001/evaluation/result.json",
+  "evaluation_status": "completed_preliminary",
+  "optimization_ready": false,
+  "ended_at": 1795403516.12653,
+  "wall_seconds": 509.6558473969926,
+  "cpu_seconds": 1677.3799350000002,
+  "max_rss_kib": 48384
+}

@@ -1,0 +1,7 @@
+{
+  "status": "failed",
+  "stage": "baseline",
+  "directory": "/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z",
+  "smoke_passed": true,
+  "error": "Baseline failed: Command '['octave', '--no-gui', '--quiet', '--eval', \"addpath('/home/cwang922/Project/EMA759/scripts'); compare_slot('/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z/baseline/reference', '/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z/baseline/silicon', '/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z/baseline/metrics.json');\"]' returned non-zero exit status 1."
+}

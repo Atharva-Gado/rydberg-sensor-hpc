@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "status": "completed_preliminary",
+  "optimization_ready": false,
+  "objective": {
+    "name": "mean_field_enhancement",
+    "direction": "maximize",
+    "units": "dimensionless",
+    "value": 5.3570531267838986
+  },
+  "input": {
+    "schema_version": 1,
+    "geometry": {
+      "slot_length_mm": 20.0,
+      "slot_gap_mm": 0.5,
+      "height_mm": 1.5,
+      "rail_width_mm": 2.0
+    },
+    "material": {
+      "silicon_relative_permittivity": 11.7,
+      "silicon_conductivity_S_per_m": 0.0
+    },
+    "excitation": {
+      "center_frequency_hz": 37400000000,
+      "cutoff_frequency_hz": 5000000000
+    },
+    "numerics": {
+      "max_timesteps": 60000,
+      "end_criteria": 1e-05,
+      "threads": 4,
+      "mesh_step_mm": 0.5,
+      "slot_mesh_step_mm": 0.0625,
+      "air_clearance_mm": 3.0,
+      "source_clearance_mm": 1.5,
+      "pml_cells": 8
+    },
+    "sampling": {
+      "x_edge_margin_mm": 0.125,
+      "y_edge_margin_mm": 0.0625,
+      "z_fraction_of_height": 0.5
+    }
+  },
+  "cases": {
+    "reference": {
+      "solver_exit_code": 0,
+      "solver_wall_seconds": 65.12522700001136,
+      "threads": 4,
+      "final_timesteps": 4761,
+      "final_logged_energy_db": -60.56,
+      "requested_energy_db": -50.0,
+      "logged_stopping_check_passed": true
+    },
+    "silicon": {
+      "solver_exit_code": 0,
+      "solver_wall_seconds": 443.7898847890028,
+      "threads": 4,
+      "final_timesteps": 33741,
+      "final_logged_energy_db": -50.01,
+      "requested_energy_db": -50.0,
+      "logged_stopping_check_passed": true
+    }
+  },
+  "slurm_job_id": null,
+  "execution_mode": "local",
+  "notes": "Preliminary model. Logged energy decay is checked, but mesh, boundary and time-window sensitivity remain unverified. No absolute V/m calibration.",
+  "metrics": {
+    "mean_field_enhancement": 5.3570531267838986,
+    "peak_over_reference_mean": 8.829180830007811,
+    "field_cv": 0.3368235238728403,
+    "ey_mean_enhancement": 5.3371618546821065,
+    "reference_field_cv": 0.0008809735056313053
+  },
+  "sampling": {
+    "x_limits_m": [
+      0.0001250000059371814,
+      0.019875001162290573
+    ],
+    "y_limits_m": [
+      -0.0001875000016298145,
+      0.0001875000016298145
+    ],
+    "z_m": 0.000750000006519258,
+    "average_method": "area_weighted_trapezoidal"
+  },
+  "frequency_hz": 37400000000,
+  "evaluation_wall_seconds": 512.2748628870177
+}

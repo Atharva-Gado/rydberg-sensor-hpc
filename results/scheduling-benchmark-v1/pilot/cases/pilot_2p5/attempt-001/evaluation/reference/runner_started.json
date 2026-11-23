@@ -1,0 +1,1 @@
+{"command": ["openEMS", "slot.xml", "--numThreads=4"], "threads": 4}

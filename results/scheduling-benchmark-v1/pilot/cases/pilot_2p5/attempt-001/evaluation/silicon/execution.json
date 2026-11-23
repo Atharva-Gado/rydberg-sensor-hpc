@@ -1,0 +1,9 @@
+{
+  "status": "completed_unchecked",
+  "solver_exit_code": 0,
+  "solver_wall_seconds": 632.585915920994,
+  "threads": 4,
+  "execution_mode": "local",
+  "convergence_checked": false,
+  "optimization_ready": false
+}

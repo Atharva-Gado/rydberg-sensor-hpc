@@ -1,0 +1,21 @@
+{
+  "status": "completed",
+  "worker_pid": 223747,
+  "worker_token": "16318350",
+  "cpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "started_at": 1795404227.0264637,
+  "objective": 2.2045392492782185,
+  "exit_code": 0,
+  "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p5_r1/attempt-001/evaluation/result.json",
+  "evaluation_status": "completed_preliminary",
+  "optimization_ready": false,
+  "ended_at": 1795404923.5338502,
+  "wall_seconds": 696.4985297640087,
+  "cpu_seconds": 2316.9860169999993,
+  "max_rss_kib": 47864
+}

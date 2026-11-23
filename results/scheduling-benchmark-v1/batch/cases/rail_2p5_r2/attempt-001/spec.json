@@ -1,0 +1,24 @@
+{
+  "command": [
+    "/usr/bin/python3",
+    "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+    "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/inputs/rail_2p5_r2.json",
+    "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p5_r2/attempt-001/evaluation",
+    "--execution-mode",
+    "local",
+    "--reference-timeout",
+    "1800",
+    "--silicon-timeout",
+    "7200"
+  ],
+  "cpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "attempt_dir": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p5_r2/attempt-001",
+  "config": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/inputs/rail_2p5_r2.json",
+  "config_sha256": "d9a0e9c9a7b5ccc3770d463ca4c330fae505e4a1d6f2a7d6c49933129232250f",
+  "timeout_seconds": 9600
+}

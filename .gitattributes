@@ -1,0 +1,6 @@
+# Preserve archived evidence byte-for-byte, including solver whitespace and CSV CRLF.
+results/local-validation-20261122/** -text whitespace=-blank-at-eol
+results/scheduling-benchmark-v1/** -text whitespace=-blank-at-eol
+
+# Matplotlib SVG path data contains generated trailing spaces.
+report/scheduling-benchmark-v1/*.svg -text whitespace=-blank-at-eol

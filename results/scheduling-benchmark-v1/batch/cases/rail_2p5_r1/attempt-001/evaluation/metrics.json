@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "status": "postprocessed_preliminary",
+  "optimization_ready": false,
+  "frequency_hz": 37400000000,
+  "parameters": {
+    "slot_length_mm": 20,
+    "slot_gap_mm": 0.5,
+    "height_mm": 1.5,
+    "rail_width_mm": 2.5,
+    "silicon_relative_permittivity": 11.699999999999999
+  },
+  "metrics": {
+    "mean_field_enhancement": 2.2041663822547637,
+    "peak_over_reference_mean": 4.5836063548198496,
+    "field_cv": 0.45194145197222396,
+    "ey_mean_enhancement": 2.1738681087285379,
+    "reference_field_cv": 0.0009446160631893277
+  },
+  "sampling": {
+    "x_limits_m": [0.00012500000593718141, 0.019875001162290573],
+    "y_limits_m": [-0.00018750000162981451, 0.00018750000162981451],
+    "z_m": 0.00075000000651925802,
+    "average_method": "area_weighted_trapezoidal"
+  },
+  "notes": "Preliminary metrics; solver logs reviewed manually. Mesh, boundary and time-window sensitivity remain unverified."
+}

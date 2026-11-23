@@ -1,0 +1,9 @@
+{"time": 1795408056.3619847, "event": "started", "id": "rail_2p5_r1", "slot": 0, "cpus": [0, 1, 2, 3], "attempt": 1}
+{"time": 1795408056.4063702, "event": "started", "id": "rail_2p0_r1", "slot": 1, "cpus": [4, 5, 6, 7], "attempt": 1}
+{"time": 1795408569.204982, "event": "finished", "id": "rail_2p0_r1", "status": "completed", "objective": 5.3570531267838986, "wall_seconds": 512.597950150026}
+{"time": 1795408569.3401287, "event": "started", "id": "rail_2p5_r2", "slot": 1, "cpus": [4, 5, 6, 7], "attempt": 1}
+{"time": 1795408753.274797, "event": "finished", "id": "rail_2p5_r1", "status": "completed", "objective": 2.2045392492782185, "wall_seconds": 696.7785168350092}
+{"time": 1795408753.3668458, "event": "started", "id": "rail_2p0_r2", "slot": 0, "cpus": [0, 1, 2, 3], "attempt": 1}
+{"time": 1795409265.3180187, "event": "finished", "id": "rail_2p5_r2", "status": "completed", "objective": 2.2045392492782185, "wall_seconds": 695.8173410079908}
+{"time": 1795409265.4911144, "event": "finished", "id": "rail_2p0_r2", "status": "completed", "objective": 5.3570531267838986, "wall_seconds": 511.91698035100126}
+{"time": 1795409265.593504, "event": "campaign_finished", "status": "completed", "makespan_seconds": 1209.2902102470398}

@@ -35,3 +35,33 @@ Based on the existing [Biehler Research project](https://github.com/JMillin/Bieh
 - Nick Nachtmann
 - Chenchen Wang
 - Don Lee
+
+## Local single-task validation
+
+The paired evaluator also supports direct execution on an x86_64 Linux host
+without Slurm. See [local setup and validation](docs/local-validation.md) for the
+user-level runtime installer, baseline verification command, and validation scope.
+
+## Campaign scheduling and benchmarking
+
+`run_campaign.py` supports serial execution, fixed batches, and dynamic refill,
+with persistent task state, explicit failure handling, and restart recovery.
+See [campaign usage and experiment design](docs/campaigns.md) for commands,
+the candidate/result interface, and metric definitions.
+
+The completed course-scale experiment ran four real evaluations per strategy
+with two slots, four solver threads per evaluation, and an eight-CPU budget:
+
+| Strategy | Makespan | Speedup vs serial |
+|---|---:|---:|
+| Serial | 40.30 min | 1.00× |
+| Fixed batches | 23.51 min | 1.71× |
+| Dynamic refill | 20.15 min | 2.00× |
+
+Dynamic refill reduced makespan by 14.3% relative to fixed batches in this trial.
+All 12 evaluations completed successfully and all 16 software tests passed.
+See the [report and figures](report/scheduling-benchmark-v1/report.md) and
+[raw evidence](results/scheduling-benchmark-v1/README.md).
+These are coarse-grid scheduling results. One fixed-batch objective differed
+from serial by 0.0169%, exceeding the strict 0.01% consistency threshold; the
+report retains that failed check and the differing solver stopping steps.

@@ -1,0 +1,310 @@
+{
+  "schema_version": 1,
+  "identity": "27ccf56de96982f0c19a9c21474395fdafe8fa2c80c743ba707031d32dc06479",
+  "comparison_key": "e938bfb5ed6bae4b2d37cdf3cddbd3897d56d5f482555301354d95c339247d76",
+  "label": "Coarse-grid scheduling benchmark: two designs, two repetitions each",
+  "settings": {
+    "strategy": "serial",
+    "workers": 2,
+    "threads": 4,
+    "cpu_budget": 8,
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "execution_mode": "local",
+    "reference_timeout": 1800,
+    "silicon_timeout": 7200,
+    "case_timeout": 9600,
+    "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+    "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0",
+    "pipeline_sha256": {
+      "prepare_slot.py": "31467a2789df9767ba7a2a49127128b386760659a16b9e06e850c156d1d90795",
+      "run_slot.py": "fb7f14a73086d18ca730246d96120a320f755b9b0a8c6044e012a43968261e0e",
+      "build_slot.m": "a2901d4c4da0cd8bb036c60f380fa3d3f2500705d908ac939e53aa21377733c9",
+      "compare_slot.m": "eea6cce1b8a23984a1f321278504c2264dbb8a04a3e150c7974edec1171c9a3f",
+      "load_openems.m": "6082e781d1503c00a37cd60aa4ccc5745715045dd0c6ead132d981f008f82ae6",
+      "execution_resources.py": "3cff5b5a0fdbfdb57db42a657e92b23ba3dc6022843f87dbd633ad1534bd0321",
+      "campaign_worker.py": "c2e82944036bc7a36d695d8da841c79c8817e5bf01cd145aa4db59ad91054177"
+    },
+    "runtime_manifest_sha256": "cbc61b60ab81225b6c938cb34c51c3477a57af0d89b472b701827c3c97efeca0"
+  },
+  "host": "yu-lab-gpu1",
+  "boot_id": "5086a0fd-4bc0-4685-9f93-4e7af1135674",
+  "started_at": 1795404226.853062,
+  "finished_at": 1795406645.0433445,
+  "status": "completed",
+  "resume_count": 0,
+  "tasks": [
+    {
+      "id": "rail_2p5_r1",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 20.0,
+          "slot_gap_mm": 0.5,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 0.5,
+          "slot_mesh_step_mm": 0.0625,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.125,
+          "y_edge_margin_mm": 0.0625,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "d9a0e9c9a7b5ccc3770d463ca4c330fae505e4a1d6f2a7d6c49933129232250f",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/inputs/rail_2p5_r1.json",
+      "batch": 0,
+      "status": "completed",
+      "queued_at": 1795404226.853062,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p5_r1/attempt-001",
+          "slot": 0,
+          "cpus": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "status": "completed",
+          "dispatched_at": 1795404226.949836,
+          "worker_pid": 223747,
+          "worker_token": "16318350",
+          "started_at": 1795404227.0264637,
+          "objective": 2.2045392492782185,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p5_r1/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795404923.5338502,
+          "wall_seconds": 696.4985297640087,
+          "cpu_seconds": 2316.9860169999993,
+          "max_rss_kib": 47864
+        }
+      ]
+    },
+    {
+      "id": "rail_2p0_r1",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 20.0,
+          "slot_gap_mm": 0.5,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.0
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 0.5,
+          "slot_mesh_step_mm": 0.0625,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.125,
+          "y_edge_margin_mm": 0.0625,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "edb1a10d592d3acb1fb7d6ad180f758bb9b341baecf74f43d20b3d11df97b372",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/inputs/rail_2p0_r1.json",
+      "batch": 0,
+      "status": "completed",
+      "queued_at": 1795404226.853062,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p0_r1/attempt-001",
+          "slot": 0,
+          "cpus": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "status": "completed",
+          "dispatched_at": 1795404923.6444385,
+          "worker_pid": 224604,
+          "worker_token": "16388019",
+          "started_at": 1795404923.7195563,
+          "objective": 5.3570531267838986,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p0_r1/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795405436.0315928,
+          "wall_seconds": 512.3037749459909,
+          "cpu_seconds": 1697.4786959999997,
+          "max_rss_kib": 47864
+        }
+      ]
+    },
+    {
+      "id": "rail_2p5_r2",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 20.0,
+          "slot_gap_mm": 0.5,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 0.5,
+          "slot_mesh_step_mm": 0.0625,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.125,
+          "y_edge_margin_mm": 0.0625,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "d9a0e9c9a7b5ccc3770d463ca4c330fae505e4a1d6f2a7d6c49933129232250f",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/inputs/rail_2p5_r2.json",
+      "batch": 1,
+      "status": "completed",
+      "queued_at": 1795404226.853062,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p5_r2/attempt-001",
+          "slot": 0,
+          "cpus": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "status": "completed",
+          "dispatched_at": 1795405436.2373195,
+          "worker_pid": 225291,
+          "worker_token": "16439278",
+          "started_at": 1795405436.3125908,
+          "objective": 2.2045392492782185,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p5_r2/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795406131.668659,
+          "wall_seconds": 695.3476590889913,
+          "cpu_seconds": 2313.800271,
+          "max_rss_kib": 48384
+        }
+      ]
+    },
+    {
+      "id": "rail_2p0_r2",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 20.0,
+          "slot_gap_mm": 0.5,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.0
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 0.5,
+          "slot_mesh_step_mm": 0.0625,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.125,
+          "y_edge_margin_mm": 0.0625,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "edb1a10d592d3acb1fb7d6ad180f758bb9b341baecf74f43d20b3d11df97b372",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/inputs/rail_2p0_r2.json",
+      "batch": 1,
+      "status": "completed",
+      "queued_at": 1795404226.853062,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p0_r2/attempt-001",
+          "slot": 0,
+          "cpus": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "status": "completed",
+          "dispatched_at": 1795406131.79985,
+          "worker_pid": 226176,
+          "worker_token": "16508834",
+          "started_at": 1795406131.875093,
+          "objective": 5.3570531267838986,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial/cases/rail_2p0_r2/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795406644.8664079,
+          "wall_seconds": 512.9828593000129,
+          "cpu_seconds": 1697.0668179999998,
+          "max_rss_kib": 48384
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "identity": "829f3d84ba450052f44f9ee6a2dc70b2d9e74848cb2531de772e38569e1acbe1",
+  "comparison_key": "bffaf0b9abfd873bfc678660218e65b24d097d5d72fcb32caec6c72a803b78b1",
+  "label": "Coarse-grid pilot",
+  "settings": {
+    "strategy": "serial",
+    "workers": 2,
+    "threads": 4,
+    "cpu_budget": 8,
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "execution_mode": "local",
+    "reference_timeout": 600,
+    "silicon_timeout": 1800,
+    "case_timeout": 3000,
+    "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+    "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0"
+  },
+  "host": "yu-lab-gpu1",
+  "boot_id": "5086a0fd-4bc0-4685-9f93-4e7af1135674",
+  "started_at": 1795403006.318154,
+  "finished_at": 1795404222.4468513,
+  "status": "completed",
+  "resume_count": 0,
+  "tasks": [
+    {
+      "id": "pilot_2p0",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 20.0,
+          "slot_gap_mm": 0.5,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.0
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 0.5,
+          "slot_mesh_step_mm": 0.0625,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.125,
+          "y_edge_margin_mm": 0.0625,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "edb1a10d592d3acb1fb7d6ad180f758bb9b341baecf74f43d20b3d11df97b372",
+      "config_path": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/inputs/pilot_2p0.json",
+      "batch": 0,
+      "status": "completed",
+      "queued_at": 1795403006.318154,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p0/attempt-001",
+          "slot": 0,
+          "cpus": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "status": "completed",
+          "dispatched_at": 1795403006.3851268,
+          "worker_pid": 221487,
+          "worker_token": "16196293",
+          "started_at": 1795403006.4617307,
+          "objective": 5.3567529864955175,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p0/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795403516.12653,
+          "wall_seconds": 509.6558473969926,
+          "cpu_seconds": 1677.3799350000002,
+          "max_rss_kib": 48384
+        }
+      ]
+    },
+    {
+      "id": "pilot_2p5",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 20.0,
+          "slot_gap_mm": 0.5,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 0.5,
+          "slot_mesh_step_mm": 0.0625,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.125,
+          "y_edge_margin_mm": 0.0625,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "d9a0e9c9a7b5ccc3770d463ca4c330fae505e4a1d6f2a7d6c49933129232250f",
+      "config_path": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/inputs/pilot_2p5.json",
+      "batch": 0,
+      "status": "completed",
+      "queued_at": 1795403006.318154,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p5/attempt-001",
+          "slot": 0,
+          "cpus": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "status": "completed",
+          "dispatched_at": 1795403516.2961638,
+          "worker_pid": 222622,
+          "worker_token": "16247284",
+          "started_at": 1795403516.3713856,
+          "objective": 2.2044239815618787,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p5/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795404222.3056247,
+          "wall_seconds": 705.9260749449895,
+          "cpu_seconds": 2336.8674479999995,
+          "max_rss_kib": 48384
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "pilot_2p0",
+    "attempt": 1,
+    "slot": 0,
+    "status": "completed",
+    "start_seconds": 0.14357662200927734,
+    "end_seconds": 509.8083758354187,
+    "cpus": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "pilot_2p5",
+    "attempt": 1,
+    "slot": 0,
+    "status": "completed",
+    "start_seconds": 510.0532314777374,
+    "end_seconds": 1215.987470626831,
+    "cpus": [
+      0,
+      1,
+      2,
+      3
+    ]
+  }
+]

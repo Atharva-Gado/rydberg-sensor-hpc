@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "scope": "Real coarse-grid openEMS scheduling experiment, not a physical optimization result.",
+  "report_generator_sha256": "ba6113de8009ce3c79353cc5ea7c0d94832dc9718a9d363e5f52fb0262cb199f",
+  "campaigns": {
+    "serial": {
+      "schema_version": 1,
+      "label": "Coarse-grid scheduling benchmark: two designs, two repetitions each",
+      "status": "completed",
+      "strategy": "serial",
+      "settings": {
+        "strategy": "serial",
+        "workers": 2,
+        "threads": 4,
+        "cpu_budget": 8,
+        "cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "execution_mode": "local",
+        "reference_timeout": 1800,
+        "silicon_timeout": 7200,
+        "case_timeout": 9600,
+        "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+        "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0",
+        "pipeline_sha256": {
+          "prepare_slot.py": "31467a2789df9767ba7a2a49127128b386760659a16b9e06e850c156d1d90795",
+          "run_slot.py": "fb7f14a73086d18ca730246d96120a320f755b9b0a8c6044e012a43968261e0e",
+          "build_slot.m": "a2901d4c4da0cd8bb036c60f380fa3d3f2500705d908ac939e53aa21377733c9",
+          "compare_slot.m": "eea6cce1b8a23984a1f321278504c2264dbb8a04a3e150c7974edec1171c9a3f",
+          "load_openems.m": "6082e781d1503c00a37cd60aa4ccc5745715045dd0c6ead132d981f008f82ae6",
+          "execution_resources.py": "3cff5b5a0fdbfdb57db42a657e92b23ba3dc6022843f87dbd633ad1534bd0321",
+          "campaign_worker.py": "c2e82944036bc7a36d695d8da841c79c8817e5bf01cd145aa4db59ad91054177"
+        },
+        "runtime_manifest_sha256": "cbc61b60ab81225b6c938cb34c51c3477a57af0d89b472b701827c3c97efeca0"
+      },
+      "comparison_key": "e938bfb5ed6bae4b2d37cdf3cddbd3897d56d5f482555301354d95c339247d76",
+      "host": "yu-lab-gpu1",
+      "n_cases": 4,
+      "counts": {
+        "pending": 0,
+        "running": 0,
+        "completed": 4,
+        "failed": 0,
+        "interrupted": 0
+      },
+      "resumed": false,
+      "resume_count": 0,
+      "makespan_seconds": 2418.1902825832367,
+      "successful_throughput_per_hour": 5.954866374128826,
+      "slot_utilization": 0.49978837963910067,
+      "cpu_seconds": 8025.331801999999,
+      "cpu_measurement_complete": true,
+      "cpu_utilization": 0.41484182716108065,
+      "failed_attempts": 0,
+      "failed_wall_seconds": 0,
+      "interrupted_attempts": 0,
+      "total_attempts": 4,
+      "retry_wall_seconds": 0,
+      "mean_queue_wait_seconds": 952.8803640604019,
+      "best_objective": 5.3570531267838986,
+      "notes": [
+        "Queue wait is application queue time, not Slurm/CHTC queue time.",
+        "Makespan includes downtime after controller interruption; resumed campaigns are flagged.",
+        "CPU utilization is measured CPU time divided by CPU budget times makespan.",
+        "Slot utilization is occupied slot-seconds divided by configured workers times makespan.",
+        "max_rss_kib is a per-attempt maximum child-process RSS, not aggregate concurrent RSS.",
+        "Completed preliminary evaluations are not physically validated production results."
+      ]
+    },
+    "batch": {
+      "schema_version": 1,
+      "label": "Coarse-grid scheduling benchmark: two designs, two repetitions each",
+      "status": "completed",
+      "strategy": "batch",
+      "settings": {
+        "strategy": "batch",
+        "workers": 2,
+        "threads": 4,
+        "cpu_budget": 8,
+        "cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "execution_mode": "local",
+        "reference_timeout": 1800,
+        "silicon_timeout": 7200,
+        "case_timeout": 9600,
+        "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+        "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0",
+        "pipeline_sha256": {
+          "prepare_slot.py": "31467a2789df9767ba7a2a49127128b386760659a16b9e06e850c156d1d90795",
+          "run_slot.py": "fb7f14a73086d18ca730246d96120a320f755b9b0a8c6044e012a43968261e0e",
+          "build_slot.m": "a2901d4c4da0cd8bb036c60f380fa3d3f2500705d908ac939e53aa21377733c9",
+          "compare_slot.m": "eea6cce1b8a23984a1f321278504c2264dbb8a04a3e150c7974edec1171c9a3f",
+          "load_openems.m": "6082e781d1503c00a37cd60aa4ccc5745715045dd0c6ead132d981f008f82ae6",
+          "execution_resources.py": "3cff5b5a0fdbfdb57db42a657e92b23ba3dc6022843f87dbd633ad1534bd0321",
+          "campaign_worker.py": "c2e82944036bc7a36d695d8da841c79c8817e5bf01cd145aa4db59ad91054177"
+        },
+        "runtime_manifest_sha256": "cbc61b60ab81225b6c938cb34c51c3477a57af0d89b472b701827c3c97efeca0"
+      },
+      "comparison_key": "e938bfb5ed6bae4b2d37cdf3cddbd3897d56d5f482555301354d95c339247d76",
+      "host": "yu-lab-gpu1",
+      "n_cases": 4,
+      "counts": {
+        "pending": 0,
+        "running": 0,
+        "completed": 4,
+        "failed": 0,
+        "interrupted": 0
+      },
+      "resumed": false,
+      "resume_count": 0,
+      "makespan_seconds": 1410.743753194809,
+      "successful_throughput_per_hour": 10.207381721442584,
+      "slot_utilization": 0.8607243172247969,
+      "cpu_seconds": 8071.048526,
+      "cpu_measurement_complete": true,
+      "cpu_utilization": 0.7151412603920877,
+      "failed_attempts": 0,
+      "failed_wall_seconds": 0,
+      "interrupted_attempts": 0,
+      "total_attempts": 4,
+      "retry_wall_seconds": 0,
+      "mean_queue_wait_seconds": 357.3751608133316,
+      "best_objective": 5.3570531267838986,
+      "notes": [
+        "Queue wait is application queue time, not Slurm/CHTC queue time.",
+        "Makespan includes downtime after controller interruption; resumed campaigns are flagged.",
+        "CPU utilization is measured CPU time divided by CPU budget times makespan.",
+        "Slot utilization is occupied slot-seconds divided by configured workers times makespan.",
+        "max_rss_kib is a per-attempt maximum child-process RSS, not aggregate concurrent RSS.",
+        "Completed preliminary evaluations are not physically validated production results."
+      ]
+    },
+    "dynamic": {
+      "schema_version": 1,
+      "label": "Coarse-grid scheduling benchmark: two designs, two repetitions each",
+      "status": "completed",
+      "strategy": "dynamic",
+      "settings": {
+        "strategy": "dynamic",
+        "workers": 2,
+        "threads": 4,
+        "cpu_budget": 8,
+        "cpus": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "execution_mode": "local",
+        "reference_timeout": 1800,
+        "silicon_timeout": 7200,
+        "case_timeout": 9600,
+        "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+        "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0",
+        "pipeline_sha256": {
+          "prepare_slot.py": "31467a2789df9767ba7a2a49127128b386760659a16b9e06e850c156d1d90795",
+          "run_slot.py": "fb7f14a73086d18ca730246d96120a320f755b9b0a8c6044e012a43968261e0e",
+          "build_slot.m": "a2901d4c4da0cd8bb036c60f380fa3d3f2500705d908ac939e53aa21377733c9",
+          "compare_slot.m": "eea6cce1b8a23984a1f321278504c2264dbb8a04a3e150c7974edec1171c9a3f",
+          "load_openems.m": "6082e781d1503c00a37cd60aa4ccc5745715045dd0c6ead132d981f008f82ae6",
+          "execution_resources.py": "3cff5b5a0fdbfdb57db42a657e92b23ba3dc6022843f87dbd633ad1534bd0321",
+          "campaign_worker.py": "c2e82944036bc7a36d695d8da841c79c8817e5bf01cd145aa4db59ad91054177"
+        },
+        "runtime_manifest_sha256": "cbc61b60ab81225b6c938cb34c51c3477a57af0d89b472b701827c3c97efeca0"
+      },
+      "comparison_key": "e938bfb5ed6bae4b2d37cdf3cddbd3897d56d5f482555301354d95c339247d76",
+      "host": "yu-lab-gpu1",
+      "n_cases": 4,
+      "counts": {
+        "pending": 0,
+        "running": 0,
+        "completed": 4,
+        "failed": 0,
+        "interrupted": 0
+      },
+      "resumed": false,
+      "resume_count": 0,
+      "makespan_seconds": 1209.2902102470398,
+      "successful_throughput_per_hour": 11.907811605502285,
+      "slot_utilization": 0.9994066805177475,
+      "cpu_seconds": 8045.944432,
+      "cpu_measurement_complete": true,
+      "cpu_utilization": 0.8316804729565633,
+      "failed_attempts": 0,
+      "failed_wall_seconds": 0,
+      "interrupted_attempts": 0,
+      "total_attempts": 4,
+      "retry_wall_seconds": 0,
+      "mean_queue_wait_seconds": 302.67724990844727,
+      "best_objective": 5.3570531267838986,
+      "notes": [
+        "Queue wait is application queue time, not Slurm/CHTC queue time.",
+        "Makespan includes downtime after controller interruption; resumed campaigns are flagged.",
+        "CPU utilization is measured CPU time divided by CPU budget times makespan.",
+        "Slot utilization is occupied slot-seconds divided by configured workers times makespan.",
+        "max_rss_kib is a per-attempt maximum child-process RSS, not aggregate concurrent RSS.",
+        "Completed preliminary evaluations are not physically validated production results."
+      ]
+    }
+  },
+  "speedup_vs_serial": {
+    "serial": 1.0,
+    "batch": 1.714124395097931,
+    "dynamic": 1.9996773827262166
+  },
+  "dynamic_makespan_reduction_vs_batch": 0.14279952861145195,
+  "objective_consistency": [
+    {
+      "strategy": "serial",
+      "case_id": "rail_2p5_r1",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "serial",
+      "case_id": "rail_2p0_r1",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "serial",
+      "case_id": "rail_2p5_r2",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "serial",
+      "case_id": "rail_2p0_r2",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "batch",
+      "case_id": "rail_2p5_r1",
+      "relative_difference": 0.00016913603310841907
+    },
+    {
+      "strategy": "batch",
+      "case_id": "rail_2p0_r1",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "batch",
+      "case_id": "rail_2p5_r2",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "batch",
+      "case_id": "rail_2p0_r2",
+      "relative_difference": 5.6027125600155436e-05
+    },
+    {
+      "strategy": "dynamic",
+      "case_id": "rail_2p5_r1",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "dynamic",
+      "case_id": "rail_2p0_r1",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "dynamic",
+      "case_id": "rail_2p5_r2",
+      "relative_difference": 0.0
+    },
+    {
+      "strategy": "dynamic",
+      "case_id": "rail_2p0_r2",
+      "relative_difference": 0.0
+    }
+  ],
+  "between_task_dispatch_gaps": {
+    "serial": [
+      {
+        "slot": 0,
+        "previous": "rail_2p5_r1",
+        "next": "rail_2p0_r1",
+        "seconds": 0.11058831214904785
+      },
+      {
+        "slot": 0,
+        "previous": "rail_2p0_r1",
+        "next": "rail_2p5_r2",
+        "seconds": 0.20572662353515625
+      },
+      {
+        "slot": 0,
+        "previous": "rail_2p5_r2",
+        "next": "rail_2p0_r2",
+        "seconds": 0.13119101524353027
+      }
+    ],
+    "batch": [
+      {
+        "slot": 0,
+        "previous": "rail_2p5_r1",
+        "next": "rail_2p5_r2",
+        "seconds": 0.11124968528747559
+      },
+      {
+        "slot": 1,
+        "previous": "rail_2p0_r1",
+        "next": "rail_2p0_r2",
+        "seconds": 201.14156079292297
+      }
+    ],
+    "dynamic": [
+      {
+        "slot": 0,
+        "previous": "rail_2p5_r1",
+        "next": "rail_2p0_r2",
+        "seconds": 0.14128756523132324
+      },
+      {
+        "slot": 1,
+        "previous": "rail_2p0_r1",
+        "next": "rail_2p5_r2",
+        "seconds": 0.2544887065887451
+      }
+    ]
+  },
+  "objective_check": {
+    "relative_tolerance": 0.0001,
+    "passed": false,
+    "maximum_relative_difference": 0.00016913603310841907,
+    "drift_override_requested": true
+  },
+  "limitations": [
+    "One campaign per strategy; no confidence interval or general scheduling-optimality claim.",
+    "Two distinct geometries repeated twice, not four independent designs.",
+    "Coarse mesh has not been physically validated.",
+    "Local executor queue time is not cluster queue time.",
+    "Shared-host background load and strategy order can affect timings.",
+    "Energy-based termination can yield different final timestep counts; task runtimes include this variation.",
+    "The strict 0.01% objective-consistency check failed. The explicit drift override exports scheduling measurements without asserting numerical equivalence."
+  ]
+}

@@ -1,0 +1,3 @@
+case_id,status,attempts,rail_width_mm,started_at,ended_at,queue_wait_seconds,wall_seconds,cpu_seconds,max_rss_kib,objective,error,result_path
+pilot_2p0,completed,1,2.0,1795403006.4617307,1795403516.12653,0.14357662200927734,509.6558473969926,1677.3799350000002,48384,5.3567529864955175,,/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p0/attempt-001/evaluation/result.json
+pilot_2p5,completed,1,2.5,1795403516.3713856,1795404222.3056247,510.0532314777374,705.9260749449895,2336.8674479999995,48384,2.2044239815618787,,/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p5/attempt-001/evaluation/result.json

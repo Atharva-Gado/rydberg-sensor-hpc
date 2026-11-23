@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "label": "Coarse-grid pilot",
+  "cases": [
+    {
+      "id": "pilot_2p0",
+      "config": "rail_2p0.json"
+    },
+    {
+      "id": "pilot_2p5",
+      "config": "rail_2p5.json"
+    }
+  ]
+}

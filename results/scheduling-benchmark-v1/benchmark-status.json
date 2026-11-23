@@ -1,0 +1,98 @@
+{
+  "status": "completed",
+  "campaigns": [
+    {
+      "strategy": "serial",
+      "started_at": 1795404226.6998708,
+      "load_before": [
+        2.97265625,
+        3.26708984375,
+        2.65185546875
+      ],
+      "command": [
+        "/usr/bin/python3",
+        "/home/cwang922/Project/EMA759/run_campaign.py",
+        "/home/cwang922/Project/EMA759/benchmarks/coarse/cases.json",
+        "--output",
+        "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/serial",
+        "--strategy",
+        "serial",
+        "--threads",
+        "4",
+        "--workers",
+        "2",
+        "--cpu-budget",
+        "8"
+      ],
+      "ended_at": 1795406645.123523,
+      "exit_code": 0,
+      "load_after": [
+        3.4384765625,
+        3.41845703125,
+        3.38134765625
+      ]
+    },
+    {
+      "strategy": "batch",
+      "started_at": 1795406645.1260326,
+      "load_before": [
+        3.4384765625,
+        3.41845703125,
+        3.38134765625
+      ],
+      "command": [
+        "/usr/bin/python3",
+        "/home/cwang922/Project/EMA759/run_campaign.py",
+        "/home/cwang922/Project/EMA759/benchmarks/coarse/cases.json",
+        "--output",
+        "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch",
+        "--strategy",
+        "batch",
+        "--threads",
+        "4",
+        "--workers",
+        "2",
+        "--cpu-budget",
+        "8"
+      ],
+      "ended_at": 1795408056.0986798,
+      "exit_code": 0,
+      "load_after": [
+        3.54638671875,
+        5.0810546875,
+        5.19140625
+      ]
+    },
+    {
+      "strategy": "dynamic",
+      "started_at": 1795408056.1010737,
+      "load_before": [
+        3.54638671875,
+        5.0810546875,
+        5.19140625
+      ],
+      "command": [
+        "/usr/bin/python3",
+        "/home/cwang922/Project/EMA759/run_campaign.py",
+        "/home/cwang922/Project/EMA759/benchmarks/coarse/cases.json",
+        "--output",
+        "/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/dynamic",
+        "--strategy",
+        "dynamic",
+        "--threads",
+        "4",
+        "--workers",
+        "2",
+        "--cpu-budget",
+        "8"
+      ],
+      "ended_at": 1795409265.6215463,
+      "exit_code": 0,
+      "load_after": [
+        6.96240234375,
+        6.8779296875,
+        6.349609375
+      ]
+    }
+  ]
+}

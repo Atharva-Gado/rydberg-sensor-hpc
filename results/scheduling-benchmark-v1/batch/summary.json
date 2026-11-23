@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "label": "Coarse-grid scheduling benchmark: two designs, two repetitions each",
+  "status": "completed",
+  "strategy": "batch",
+  "settings": {
+    "strategy": "batch",
+    "workers": 2,
+    "threads": 4,
+    "cpu_budget": 8,
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "execution_mode": "local",
+    "reference_timeout": 1800,
+    "silicon_timeout": 7200,
+    "case_timeout": 9600,
+    "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+    "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0",
+    "pipeline_sha256": {
+      "prepare_slot.py": "31467a2789df9767ba7a2a49127128b386760659a16b9e06e850c156d1d90795",
+      "run_slot.py": "fb7f14a73086d18ca730246d96120a320f755b9b0a8c6044e012a43968261e0e",
+      "build_slot.m": "a2901d4c4da0cd8bb036c60f380fa3d3f2500705d908ac939e53aa21377733c9",
+      "compare_slot.m": "eea6cce1b8a23984a1f321278504c2264dbb8a04a3e150c7974edec1171c9a3f",
+      "load_openems.m": "6082e781d1503c00a37cd60aa4ccc5745715045dd0c6ead132d981f008f82ae6",
+      "execution_resources.py": "3cff5b5a0fdbfdb57db42a657e92b23ba3dc6022843f87dbd633ad1534bd0321",
+      "campaign_worker.py": "c2e82944036bc7a36d695d8da841c79c8817e5bf01cd145aa4db59ad91054177"
+    },
+    "runtime_manifest_sha256": "cbc61b60ab81225b6c938cb34c51c3477a57af0d89b472b701827c3c97efeca0"
+  },
+  "comparison_key": "e938bfb5ed6bae4b2d37cdf3cddbd3897d56d5f482555301354d95c339247d76",
+  "host": "yu-lab-gpu1",
+  "n_cases": 4,
+  "counts": {
+    "pending": 0,
+    "running": 0,
+    "completed": 4,
+    "failed": 0,
+    "interrupted": 0
+  },
+  "resumed": false,
+  "resume_count": 0,
+  "makespan_seconds": 1410.743753194809,
+  "successful_throughput_per_hour": 10.207381721442584,
+  "slot_utilization": 0.8607243172247969,
+  "cpu_seconds": 8071.048526,
+  "cpu_measurement_complete": true,
+  "cpu_utilization": 0.7151412603920877,
+  "failed_attempts": 0,
+  "failed_wall_seconds": 0,
+  "interrupted_attempts": 0,
+  "total_attempts": 4,
+  "retry_wall_seconds": 0,
+  "mean_queue_wait_seconds": 357.3751608133316,
+  "best_objective": 5.3570531267838986,
+  "notes": [
+    "Queue wait is application queue time, not Slurm/CHTC queue time.",
+    "Makespan includes downtime after controller interruption; resumed campaigns are flagged.",
+    "CPU utilization is measured CPU time divided by CPU budget times makespan.",
+    "Slot utilization is occupied slot-seconds divided by configured workers times makespan.",
+    "max_rss_kib is a per-attempt maximum child-process RSS, not aggregate concurrent RSS.",
+    "Completed preliminary evaluations are not physically validated production results."
+  ]
+}
