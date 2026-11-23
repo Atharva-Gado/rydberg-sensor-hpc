@@ -1,0 +1,35 @@
+{
+  "study_id": "synthetic_full_v1",
+  "label": "SYNTHETIC",
+  "problems": ["branin", "hartmann3"],
+  "seeds": [0, 1, 2, 3, 4],
+  "pool_size": 1024,
+  "budget": 32,
+  "warmup": 8,
+  "on_model_error": "pause",
+  "bo": {
+    "mc_samples": 128,
+    "chunk_size": 128,
+    "fit_maxiter": 50,
+    "torch_threads": 1
+  },
+  "primary": {
+    "policies": ["sobol_fixed", "random_fixed", "bo_async"],
+    "scheduling": "dynamic",
+    "concurrency": [1, 2, 4],
+    "duration": {
+      "model": "heterogeneous",
+      "low": 1.0,
+      "high": 10.0,
+      "seed": 20261109
+    }
+  },
+  "ablation": {
+    "concurrency": 4
+  },
+  "targets": {
+    "branin": -1.0,
+    "hartmann3": 2.5
+  },
+  "notes": "Targets are fixed offsets from the published continuous optima of negated Branin (-0.397887) and negated Hartmann-3 (3.86278). They were chosen before the suite ran and are not tuned on observed policy curves. Durations are logical simulator time. This file is the five-seed suite invoked by benchmark, not the short demo preset."
+}

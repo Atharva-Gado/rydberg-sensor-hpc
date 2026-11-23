@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "campaign_id": "openems-unapproved-template",
+  "policy": "bo_async",
+  "seed": 0,
+  "budget": 32,
+  "concurrency": 2,
+  "warmup": 8,
+  "pool_size": 1024,
+  "evaluator": "openems",
+  "approved": false,
+  "data_class": "OPENEMS_VALIDATED",
+  "objective_name": "mean_field_enhancement",
+  "objective_definition": "G(x) = area-weighted mean |E| in the silicon sampling region divided by the same mean in the matched reference region. Maximize G. field_cv is retained and is not a threshold in this release.",
+  "on_model_error": "pause",
+  "domain": {
+    "approved": false,
+    "variables": []
+  },
+  "notes": "Nick must fill variable names, units, bounds, and any step or allowed values. Do not invent physical bounds. The preliminary sample is not a validated observation.",
+  "resources": {
+    "threads_per_evaluation": 2,
+    "timeout_seconds": null
+  },
+  "baseline_config": "configs/slot_baseline.json",
+  "environment_profile": {
+    "real_execution_enabled": false,
+    "host_python": "python3",
+    "host_octave": "octave",
+    "container_runtime": null,
+    "container_image": null,
+    "bind_mounts": [],
+    "threads": 2,
+    "timeout_seconds": null,
+    "notes": "TODO(Atharva): set the container runtime, image, and bind mounts. Do not assume the Octave image contains Python. TODO(Chenchen): run only inside a real allocation that already provides SLURM_CPUS_PER_TASK. TODO(Nick): approve geometry bounds before init can succeed."
+  }
+}

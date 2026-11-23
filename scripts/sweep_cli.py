@@ -1,8 +1,8 @@
 """Command implementations for python3 scripts/sweep.py.
 
-demo runs on this computer. smoke and benchmark submit through Slurm and
-never replace a failed HFSS run with placeholder fields. report reads run
-directories that were handed back.
+demo runs on this computer. smoke and benchmark submit fake runs through
+Slurm. report reads run directories that were handed back. HFSS mode and
+its flags are rejected before a run directory or a submission.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import cast
 
 from analyze_runs import main as analyze_main
-from run_one import ROOT, TOTAL_WIDTH_MM, read_slot_widths
+from run_one import HFSS_REMOVED, ROOT, TOTAL_WIDTH_MM, read_slot_widths
 from workflow import (
     WorkflowError,
     collect_run,
@@ -35,7 +35,6 @@ from workflow import (
     load_manifest,
     make_execution,
     prepare_run,
-    require_hfss_config,
 )
 
 _TIME = re.compile(r"^(?:\d+-)?\d+:\d{2}:\d{2}$")
@@ -51,13 +50,7 @@ _EXAMPLES = (
     "--cluster euler --partition instruction --time 00:30:00 --mem 2G\n"
     "  python3 scripts/sweep.py smoke --mode fake --cluster euler "
     "--partition instruction --time 00:30:00 --mem 2G --dry-run\n"
-    "  python3 scripts/sweep.py smoke --mode hfss --cluster chtc "
-    "--partition LAB_PARTITION --time 01:00:00 --mem 8G "
-    "--config simulations/hfss_config.json\n"
-    "  python3 scripts/sweep.py benchmark --mode hfss --caps 1 2 4 "
-    "--cluster chtc --partition LAB_PARTITION --time 04:00:00 --mem 8G "
-    "--config simulations/hfss_config.json\n"
-    "  python3 scripts/sweep.py report runs/<chtc-run-a> runs/<chtc-run-b>\n"
+    "  python3 scripts/sweep.py report runs/<run-a> runs/<run-b>\n"
 )
 
 
@@ -78,8 +71,6 @@ class SlurmRequest:
     memory: str
     python_module: str
     venv: str
-    hfss_module: str
-    config: Path | None
     runs_root: Path | None
 
 
@@ -118,7 +109,7 @@ def cmd_demo(namespace: argparse.Namespace) -> int:
     stamp = _stamp()
     design_list = ROOT / "simulations" / "slot_widths.csv"
     run_dirs: list[Path] = []
-    print("note=placeholder fields on this computer; not an Euler or HFSS measurement")
+    print("note=placeholder fields on this computer; not an Euler or cluster measurement")
     for cap in (1, 2, 4):
         run_id = f"demo-{stamp}-c{cap}"
         try:
@@ -155,13 +146,12 @@ def cmd_demo(namespace: argparse.Namespace) -> int:
 
 
 def cmd_smoke(namespace: argparse.Namespace) -> int:
-    """Submit one design. HFSS failures stay errors and do not start a fake run."""
+    """Submit one fake design. Removed HFSS flags fail before submission."""
     request = _slurm_request(namespace)
     slot = _float_value(namespace, "slot")
     dry_run = _bool_value(namespace, "dry_run")
     if not 0 < slot < TOTAL_WIDTH_MM:
         raise CommandError(f"--slot must be between 0 and {TOTAL_WIDTH_MM:g} mm")
-    _check_mode_files(request)
     stamp = _stamp()
     run_id = f"smoke-{stamp}-{request.mode}"
     if dry_run:
@@ -200,7 +190,6 @@ def cmd_benchmark(namespace: argparse.Namespace) -> int:
     caps = _caps(namespace)
     dry_run = _bool_value(namespace, "dry_run")
     design_list = _required_path(namespace, "list")
-    _check_mode_files(request)
     widths = _design_widths(design_list)
     _warn_if_no_baseline(caps)
     stamp = _stamp()
@@ -255,7 +244,6 @@ def _submit_caps(
                 mode=request.mode,
                 concurrency=cap,
                 design_list=design_list,
-                config=request.config if request.mode == "hfss" else None,
                 runs_root=request.runs_root,
                 execution=make_execution(
                     cluster=request.cluster,
@@ -265,7 +253,6 @@ def _submit_caps(
                     memory=request.memory,
                     python_module=request.python_module,
                     venv=request.venv,
-                    hfss_module=request.hfss_module,
                 ),
             )
         except (WorkflowError, ValueError) as exc:
@@ -331,8 +318,6 @@ def _sbatch(run_dir: Path, designs: int, cap: int, request: SlurmRequest) -> str
         parts.append(f"RYDBERG_PYTHON_MODULE={request.python_module}")
     if request.venv:
         parts.append(f"RYDBERG_VENV={request.venv}")
-    if request.hfss_module:
-        parts.append(f"RYDBERG_HFSS_MODULE={request.hfss_module}")
     export = ",".join(parts)
     command = [
         program,
@@ -424,7 +409,6 @@ def _print_plan(
     print(f"memory={request.memory}")
     print(f"python_module={request.python_module}")
     print(f"venv={request.venv}")
-    print(f"hfss_module={request.hfss_module}")
     for cap, path in zip(caps, planned, strict=True):
         print(f"planned_run_dir={path}")
         print(f"planned_array=1-{designs}%{cap}")
@@ -495,7 +479,8 @@ def _print_banner(output: Path, run_dirs: list[Path]) -> None:
     if len(groups) > 1:
         print(
             "warning: these runs are more than one comparison. "
-            "Do not mix Euler fake runs with CHTC results, or with local placeholder times."
+            "Do not mix Euler fake runs with another cluster label, "
+            "or with local placeholder times."
         )
 
 
@@ -527,21 +512,6 @@ def _matplotlib() -> bool:
         )
         return False
     return "backend" in matplotlib.rcParams
-
-
-def _check_mode_files(request: SlurmRequest) -> None:
-    if request.mode == "hfss":
-        config = request.config
-        if config is None or not config.is_file():
-            shown = ROOT / "simulations" / "hfss_config.json" if config is None else config
-            raise CommandError(_missing_config_message(shown))
-        try:
-            require_hfss_config(config)
-        except WorkflowError as exc:
-            raise CommandError(str(exc)) from exc
-        return
-    if request.config is not None:
-        raise CommandError("config is only used with --mode hfss")
 
 
 def _design_widths(path: Path) -> list[float]:
@@ -604,35 +574,20 @@ def _missing_sbatch_message() -> str:
     )
 
 
-def _missing_config_message(path: Path) -> str:
-    return (
-        f"hfss mode requires {path}; refusing to fall back to fake results. "
-        "Copy the example and fill in the lab adapter: "
-        "cp simulations/hfss_config.example.json simulations/hfss_config.json "
-        "and cp simulations/hfss_adapter_template.py simulations/lab_hfss.py. "
-        "Fill the TODO(lab) markers, set adapter to simulations/lab_hfss.py:run_slot, "
-        "and pass that config with --config."
-    )
-
-
 def _slurm_request(namespace: argparse.Namespace) -> SlurmRequest:
     mode = _choice(namespace, "mode")
-    cluster = _cluster_for_mode(namespace.cluster, mode)
+    # SUPPRESS keeps an omitted flag distinct from an explicit empty value.
+    removed_module = getattr(namespace, "hfss_module", None) is not None
+    config = _optional_path(namespace, "config")
+    if mode == "hfss" or removed_module or config is not None:
+        raise CommandError(HFSS_REMOVED)
+    cluster = _cluster_for_mode(namespace.cluster)
     partition = _token(_text(namespace, "partition"), "--partition", _NAME)
     time_limit = _token(_text(namespace, "time"), "--time", _TIME)
     memory = _token(_text(namespace, "memory"), "--mem", _MEMORY)
     python_module = _optional_token(_text(namespace, "python_module"), "--python-module", _MODULE)
-    hfss_module = _optional_token(_text(namespace, "hfss_module"), "--hfss-module", _MODULE)
     venv = _text(namespace, "venv")
-    config = _optional_path(namespace, "config")
     runs_root = _optional_path(namespace, "runs_root")
-    if mode == "fake" and hfss_module:
-        raise CommandError(
-            "--hfss-module is only used with --mode hfss. "
-            "The shared Euler test must stay on fake results and must not load HFSS."
-        )
-    if mode == "hfss" and config is None:
-        config = ROOT / "simulations" / "hfss_config.json"
     if venv:
         _execution_text_ok(venv, "--venv")
         if not Path(venv).is_dir():
@@ -648,44 +603,20 @@ def _slurm_request(namespace: argparse.Namespace) -> SlurmRequest:
         memory=memory,
         python_module=python_module,
         venv=venv,
-        hfss_module=hfss_module,
-        config=config,
         runs_root=runs_root,
     )
 
 
-def _cluster_for_mode(raw: object, mode: str) -> str:
+def _cluster_for_mode(raw: object) -> str:
     """Record the execution site. Do not move the job to that site.
 
-    fake omits to euler. hfss must name chtc. Euler, or a missing cluster,
-    stops the command before a run directory or a submission exists.
+    An omitted cluster is recorded as euler. The label does not transfer the job.
     """
     if raw is None:
-        if mode == "hfss":
-            raise _hfss_cluster_error(None)
         return "euler"
     if not isinstance(raw, str):
         raise CommandError("--cluster must be a string")
-    cluster = _token(raw, "--cluster", _NAME)
-    if mode == "hfss" and cluster != "chtc":
-        raise _hfss_cluster_error(cluster)
-    return cluster
-
-
-def _hfss_cluster_error(cluster: str | None) -> CommandError:
-    if cluster is None:
-        given = "omitted --cluster"
-    else:
-        given = f"--cluster {cluster}"
-    return CommandError(
-        f"hfss mode requires --cluster chtc ({given}). "
-        "Euler is the shared development and analysis environment. "
-        "Real HFSS smoke tests and benchmarks run on CHTC. "
-        "This command did not create a run directory and did not submit a job. "
-        "--cluster only records the execution site. "
-        "The scheduler on the machine where you are logged in still submits the job. "
-        "Labeling a run chtc does not send an Euler job to CHTC."
-    )
+    return _token(raw, "--cluster", _NAME)
 
 
 def _caps(namespace: argparse.Namespace) -> list[int]:
@@ -735,8 +666,10 @@ def _execution_text_ok(value: str, label: str) -> None:
 
 def _choice(namespace: argparse.Namespace, name: str) -> str:
     value = _text(namespace, name)
-    if value not in {"fake", "hfss"}:
-        raise CommandError("--mode must be fake or hfss")
+    if value == "hfss":
+        raise CommandError(HFSS_REMOVED)
+    if value != "fake":
+        raise CommandError("--mode must be fake")
     return value
 
 
@@ -798,18 +731,18 @@ def _parser() -> argparse.ArgumentParser:
         prog="python3 scripts/sweep.py",
         description=textwrap.dedent(
             """\
-            User entry for the ECE 759 batch workflow.
+            User entry for the Euler fake batch workflow.
 
-            HFSS computes the electric field. Python passes each slot width, collects
-            the field values, and draws the comparison. Slurm runs different designs
-            at the same time.
+            Python passes each slot width, writes placeholder fields, and draws
+            the comparison. Slurm runs different designs at the same time.
+            These rows are FAKE. They are not an openEMS result.
 
-            Euler is where the group develops, runs fake Slurm tests, and analyzes
-            returned runs. CHTC is where real HFSS runs. --cluster records that site.
-            It does not send an Euler job to CHTC. The scheduler of the machine you
-            are logged in to still submits the job. fake defaults to euler. hfss
-            requires --cluster chtc. Confirm the Slurm partition with sinfo.
+            Euler is where the group develops and runs fake Slurm tests.
+            --cluster records the site. It does not send an Euler job to CHTC.
+            The scheduler of the machine you are logged in to still submits the
+            job. fake defaults to euler. Confirm the Slurm partition with sinfo.
             instruction is only an example for an Euler course account.
+            --mode hfss, --hfss-module, and --config are rejected.
             """
         ),
         formatter_class=_HelpFormatter,
@@ -863,14 +796,11 @@ def _add_slurm_parent(
             """\
             fake checks submit, the compute-node Python, the result file, and
             collection for one design. On Euler this is --mode fake --cluster euler.
-            hfss runs one real design, default 0.5 mm, and requires --cluster chtc.
-            Run that command from the CHTC login environment. A failure stays ERROR
-            and does not switch to fake.
+            The default slot is 0.5 mm. A removed mode is rejected before a run
+            directory is created and before any job is submitted.
 
             Required arguments: --mode, --partition, --time, --mem.
-            hfss also needs --cluster chtc and a config file. Omitting --cluster,
-            or passing Euler, stops before a run directory is created and before
-            any job is submitted. --dry-run prints the plan without submitting.
+            --dry-run prints the plan without submitting.
             """
         ),
         formatter_class=_HelpFormatter,
@@ -878,9 +808,6 @@ def _add_slurm_parent(
             "examples:\n"
             "  python3 scripts/sweep.py smoke --mode fake --cluster euler "
             "--partition instruction --time 00:30:00 --mem 2G\n"
-            "  python3 scripts/sweep.py smoke --mode hfss --cluster chtc "
-            "--partition LAB_PARTITION --time 01:00:00 --mem 8G "
-            "--config simulations/hfss_config.json\n"
             "  python3 scripts/sweep.py smoke --mode fake --cluster euler "
             "--partition instruction --time 00:30:00 --mem 2G --dry-run\n"
         ),
@@ -893,14 +820,12 @@ def _add_slurm_parent(
             Run the same design list at each concurrency cap. The next cap is
             submitted only after the previous run has finished and collection
             says it is complete. The first incomplete cap stops the campaign
-            and leaves the run directories already written. HFSS caps are
-            chosen from the license; 1 and 2 alone are allowed. Include 1 if
-            you want a speedup.
+            and leaves the run directories already written. Include cap 1 if
+            you want a speedup. Use the same resource flags for every cap;
+            this command does that.
 
             Required arguments: --mode, --caps, --partition, --time, --mem.
-            hfss also needs --cluster chtc and a config file. Euler is rejected
-            before submission. Use the same flags for every cap; this command
-            does that. --dry-run does not submit or create a run.
+            --dry-run does not submit or create a run.
             """
         ),
         formatter_class=_HelpFormatter,
@@ -908,9 +833,6 @@ def _add_slurm_parent(
             "examples:\n"
             "  python3 scripts/sweep.py benchmark --mode fake --caps 1 2 4 "
             "--cluster euler --partition instruction --time 00:30:00 --mem 2G\n"
-            "  python3 scripts/sweep.py benchmark --mode hfss --caps 1 2 4 "
-            "--cluster chtc --partition LAB_PARTITION --time 04:00:00 --mem 8G "
-            "--config simulations/hfss_config.json\n"
             "  python3 scripts/sweep.py benchmark --mode fake --caps 1 2 4 "
             "--cluster euler --partition instruction --time 00:30:00 --mem 2G "
             "--dry-run\n"
@@ -927,8 +849,9 @@ def _add_slurm_parent(
             "--cluster",
             default=None,
             help=(
-                "Site recorded in the run. fake defaults to euler. hfss requires chtc. "
-                "This does not send the job there; the current login environment submits it."
+                "Site recorded in the run. fake defaults to euler. "
+                "This does not send the job there; the current login environment submits it. "
+                "It does not send an Euler job to CHTC."
             ),
         )
         sub.add_argument(
@@ -937,10 +860,13 @@ def _add_slurm_parent(
         sub.add_argument("--venv", default="", help="Virtualenv directory on the cluster.")
         sub.add_argument(
             "--hfss-module",
-            default="",
-            help="HFSS module, only for --mode hfss, and only after you confirm the name.",
+            default=argparse.SUPPRESS,
+            help=(
+                "Removed. An empty or nonempty value is rejected before a run "
+                "directory or a scheduler call."
+            ),
         )
-        sub.add_argument("--config", type=Path, help="HFSS config. Required for --mode hfss.")
+        sub.add_argument("--config", type=Path, help="Removed. Passing this flag is rejected.")
         sub.add_argument("--runs-root", type=Path, help="Override the runs/ directory.")
         sub.add_argument(
             "--dry-run",

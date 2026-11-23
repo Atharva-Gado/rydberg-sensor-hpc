@@ -4,7 +4,12 @@ environment/
 logs/
 runs/
 .venv/
+.venv-search/
 .ruff_cache/
+.pyright/
+.mypy_cache/
+build/
+dist/
 *.egg-info/
 *.pyc
 .DS_Store
@@ -14,10 +19,12 @@ runs/
 results/parts/
 slurm/logs/*.out
 
-# Batch directories and charts are generated locally or returned by a teammate.
-runs/
-analysis/
+# Generated studies, batch directories, and local audit bundles stay on this machine.
+/runs/
+/analysis/
+/audit/
 
-# Lab machine paths stay out of git. Copy the examples and edit those copies.
+# Private lab copies stay out of git even though HFSS support was removed.
+# Deleting these rules would expose untracked machine-specific files.
 simulations/hfss_config.json
 simulations/lab_hfss.py

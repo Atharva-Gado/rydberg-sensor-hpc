@@ -4,7 +4,7 @@
 # Prefer python3 scripts/sweep.py benchmark, which waits until one cap is
 # complete before it submits the next. This script submits a single cap
 # and returns. It does not choose an Euler partition, time limit, memory,
-# Python module, or HFSS module.
+# Python module. HFSS mode and HFSS flags are rejected.
 
 set -euo pipefail
 
@@ -25,7 +25,7 @@ venv=""
 hfss_module=""
 
 usage() {
-  echo "usage: bash slurm/submit_sweep.sh --run-id ID --mode fake|hfss --concurrency N --partition NAME --time HH:MM:SS --mem SIZE [--cluster NAME] [--config FILE] [--list FILE] [--python-module NAME] [--venv DIR] [--hfss-module NAME]" >&2
+  echo "usage: bash slurm/submit_sweep.sh --run-id ID --mode fake --concurrency N --partition NAME --time HH:MM:SS --mem SIZE [--cluster NAME] [--list FILE] [--python-module NAME] [--venv DIR]" >&2
 }
 
 while [[ $# -gt 0 ]]; do
@@ -95,18 +95,8 @@ if [[ -z "$run_id" || -z "$mode" || -z "$concurrency" ]]; then
   exit 1
 fi
 
-if [[ "$mode" == "hfss" && -z "$config" ]]; then
-  echo "error: hfss mode requires --config; refusing to fall back to fake results" >&2
-  exit 1
-fi
-
-if [[ "$mode" != "hfss" && -n "$config" ]]; then
-  echo "error: config is only used with --mode hfss" >&2
-  exit 1
-fi
-
-if [[ "$mode" != "hfss" && -n "$hfss_module" ]]; then
-  echo "error: --hfss-module is only used with --mode hfss. The fake smoke test must not load HFSS." >&2
+if [[ "$mode" == "hfss" || -n "$config" || -n "$hfss_module" ]]; then
+  echo "error: HFSS support has been removed. This command did not create a run directory and did not submit a job. It will not fall back to fake." >&2
   exit 1
 fi
 
@@ -139,17 +129,11 @@ args=(
   --time "$time_limit"
   --mem "$memory"
 )
-if [[ -n "$config" ]]; then
-  args+=(--config "$config")
-fi
 if [[ -n "$python_module" ]]; then
   args+=(--python-module "$python_module")
 fi
 if [[ -n "$venv" ]]; then
   args+=(--venv "$venv")
-fi
-if [[ -n "$hfss_module" ]]; then
-  args+=(--hfss-module "$hfss_module")
 fi
 
 prep=$("${args[@]}")
@@ -181,9 +165,6 @@ if [[ -n "$python_module" ]]; then
 fi
 if [[ -n "$venv" ]]; then
   export_vars="${export_vars},RYDBERG_VENV=${venv}"
-fi
-if [[ -n "$hfss_module" ]]; then
-  export_vars="${export_vars},RYDBERG_HFSS_MODULE=${hfss_module}"
 fi
 
 echo "submitting ${run_dir} as array 1-${tasks}%${concurrency}" >&2

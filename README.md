@@ -1,61 +1,63 @@
 # Parallel Simulation and Optimization of Rydberg Sensor Cells
 
-EMA 759 course project investigating glass vapor-cell geometries for Rydberg quantum sensors using **openEMS** and **CHTC**.
+This repository explores glass vapor-cell geometries for Rydberg quantum sensors. openEMS is the intended electromagnetic solver. Independent designs are evaluated in parallel, and adaptive search chooses later candidates from completed results.
 
-## Objective
+## What runs today
 
-Develop an automated simulation workflow to evaluate geometry variations and identify designs that improve sensor performance.
+Synthetic adaptive search and the injected openEMS interface have been checked. Physical model approval, solver convergence, and cluster execution have not. A score from the synthetic suite is not a field-enhancement result, and a simulator-logical second is not cluster time.
 
-## Approach
+| Path | Status |
+| --- | --- |
+| Synthetic adaptive search | Gaussian-process search, Sobol, random, and synchronous batches on analytic benchmarks. Reports are `SYNTHETIC`. | 
+| Injected openEMS wrapper | Stage order, frozen baseline and resource checks, timeout cleanup, and path mapping are covered with injected commands. `openems-execute` is disabled. |
+| Physical campaign | Not approved. The checked-in sample is preliminary and `optimization_ready` is false. |
+| Euler fake sweep | A local and Slurm placeholder workflow for development. It is not the geometry search. |
+| openEMS on a cluster | Not connected. |
 
-- Parameterize cell geometries and run electromagnetic simulations in openEMS.
-- Execute independent simulations concurrently on CHTC.
-- Use dynamic scheduling to launch new simulations as resources become available.
-- Apply adaptive search to select new designs using completed simulation results.
-- Compare predefined and adaptive searches under matched simulation and resource budgets.
+## Install and run the synthetic demo
 
-Performance will be evaluated through design quality, simulation throughput, and total execution time.
+From a checkout of this repository, with Python 3.11 or newer:
 
-The plan is in [docs/implementation-plan.md](docs/implementation-plan.md).
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e . -r requirements.txt -r requirements-search.txt
+.venv/bin/python scripts/adaptive_search.py demo
+```
 
-## What this branch runs today
+`demo` is a short Branin preset. It is not the five-seed suite and it does not run openEMS. The full comparison and the meaning of its times are in [docs/ADAPTIVE_SEARCH.md](docs/ADAPTIVE_SEARCH.md). A compact table of the already verified five-seed run is in [results/README.md](results/README.md).
 
-The code on this branch is the earlier HFSS sweep, not the openEMS workflow above. HFSS computes the electric field for each slot width. Python prepares the inputs and collects the results. The scheduler controls how many of those simulations run at the same time.
+## Layout
 
-The group is Atharva Gado, Nick Nachtmann, Chenchen Wang, and Don Lee. The HFSS workflow builds on the [Biehler Research repository](https://github.com/JMillin/Biehler-Research).
+| Path | Role |
+| --- | --- |
+| `optimization/adaptive/` | Search controller, synthetic benchmarks, reports, and the openEMS injection wrapper |
+| `scripts/adaptive_search.py` | Command-line entry for that controller |
+| `scripts/prepare_slot.py`, `build_slot.m`, `run_slot.py`, `compare_slot.m` | Teammate openEMS stages |
+| `configs/slot_baseline.json` | Frozen baseline input. Its bytes are checked by the wrapper |
+| `simulations/patch_smoke.m`, `simulations/slot_case.m` | Teammate openEMS and reference models |
+| `scripts/sweep.py`, `slurm/` | Euler fake smoke and fixed-width concurrency checks |
+| `docs/ADAPTIVE_SEARCH.md` | Main search guide |
+| `docs/USER_GUIDE.md` | Euler fake-tool guide. It is not a required step for adaptive search |
+| `results/` | Small checked-in fixtures and the synthetic summary |
+| `docs/implementation-plan.md` | Teammate study plan |
 
-## Workflow
+## Euler fake smoke
 
-| Step | Where | What happens |
-| --- | --- | --- |
-| 1 | Euler | The whole group develops here and runs the shared `FAKE` tests. |
-| 2 | CHTC | The teammate with the HFSS environment runs the real smoke test and the official benchmark. |
-| 3 | Euler | That teammate brings the complete run directories back, and the analysis is done here. |
-
-`--cluster` records where a run executed. The scheduler on the machine you are logged in to still submits the job. Full instructions are in the [user guide](docs/USER_GUIDE.md).
-
-## Quick Start
-
-Start with the shared Euler `fake` smoke test. SSH to Euler, run `sinfo`, and submit from the repository root. `instruction` is an example of a course partition. Use the partition `sinfo` shows for your account, and change the time or memory if the account requires it.
+The shared development check is a fake Slurm smoke test, not a physical run. SSH to Euler, run `sinfo`, and submit from the repository root. `instruction` is an example of a course partition. Use the partition `sinfo` shows for the account.
 
 ```bash
 python3 scripts/sweep.py smoke --mode fake --cluster euler --partition instruction --time 00:30:00 --mem 2G
 ```
 
-A local demo is optional. It runs on your own computer and is separate from the Euler test: [Local demo](docs/USER_GUIDE.md#local-demo).
+An earlier revision completed one Euler fake smoke test. The commands and the difference between a local demo and a cluster label are in the [user guide](docs/USER_GUIDE.md).
 
-CHTC comes after the Euler smoke test. Follow the path that matches the scheduler the lab confirms: [If the lab uses Slurm](docs/USER_GUIDE.md#if-the-lab-uses-slurm) or [If the lab uses HTCondor or another scheduler](docs/USER_GUIDE.md#if-the-lab-uses-htcondor-or-another-scheduler).
+## Still needed
 
-## Current status
+| Owner | Input |
+| --- | --- |
+| Nick | Approved parameter names, units, ranges, and confirmation that the objective is maximize `mean_field_enhancement` |
+| Atharva | Container image, bind mounts, convergence, and the reference/silicon pair criterion |
+| Chenchen | A real allocation and the scheduler integration |
+| Team and instructor | Whether a separate C++ / OpenMP / CUDA study is still required |
 
-Local checks and the simulated scheduler checks have passed. An earlier revision already completed one `FAKE` smoke test on Euler. The CHTC scheduler, the real HFSS smoke test, and the official benchmark still need confirmation.
-
-- [ ] **Share the branch** — Owner: everyone. The shared revision is what the group uses on Euler.
-- [ ] **Connect the lab adapter** — Owner: HFSS license holder. `simulations/lab_hfss.py` fills in the runner, model, design, setup, and output fields. Each job writes in its own `jobs/NNNN/work` directory.
-- [ ] **Fill the model and license environment** — Owner: HFSS license holder. `simulations/hfss_config.json` names that adapter and the real model, and the CHTC Python and HFSS software names are confirmed.
-- [ ] **Confirm the CHTC scheduler** — Owner: HFSS license holder. Provide one successful submit example: the scheduler name, the command or submit file, and the run directory it produced.
-- [ ] **Euler fake smoke** — Owner: everyone. On Euler, the Quick Start command finishes with `complete=yes` and `data_label=FAKE`.
-- [ ] **CHTC HFSS smoke** — Owner: HFSS license holder. One 0.5 mm design finishes on CHTC with status `OK`.
-- [ ] **CHTC benchmark** — Owner: HFSS license holder. The same list, model, and per-job resources run at caps 1, 2, and 4, in that order. Compare 1 and 2 when the license covers only two. Each cap is complete before the next one is submitted.
-- [ ] **Return the run directories** — Owner: HFSS license holder. Every complete `runs/RUN_ID/` tree is back on Euler.
-- [ ] **Produce the report** — Owner: analysis lead. On Euler, `python3 scripts/sweep.py report` prints the comparison table and chart.
+The group is Atharva Gado, Nick Nachtmann, Chenchen Wang, and Don Lee. The electromagnetic background is the [Biehler Research repository](https://github.com/JMillin/Biehler-Research).

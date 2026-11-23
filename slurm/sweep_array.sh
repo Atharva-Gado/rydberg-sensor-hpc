@@ -4,8 +4,7 @@
 # Resources are not set here. python3 scripts/sweep.py, or
 # slurm/submit_sweep.sh, passes the partition, time limit, and memory on
 # the sbatch command line after you confirm them on the cluster. This
-# script does not name an Euler partition, a Python module, or an HFSS
-# module.
+# script does not name an Euler partition or a Python module.
 
 #SBATCH --job-name=rydberg_sweep
 #SBATCH --nodes=1
@@ -52,13 +51,9 @@ if [[ -n "${RYDBERG_VENV:-}" ]]; then
   source "${RYDBERG_VENV}/bin/activate"
 fi
 
-if [[ -n "${RYDBERG_HFSS_MODULE:-}" && "${RYDBERG_MODE:-}" != "hfss" ]]; then
-  echo "error: an HFSS module was set for a ${RYDBERG_MODE:-unset} job. The fake smoke test must not load HFSS." >&2
+if [[ "${RYDBERG_MODE:-}" == "hfss" || -n "${RYDBERG_HFSS_MODULE:-}" ]]; then
+  echo "error: HFSS support has been removed. This command did not create a run directory and did not submit a job. It will not fall back to fake." >&2
   exit 1
-fi
-
-if [[ "${RYDBERG_MODE:-}" == "hfss" && -n "${RYDBERG_HFSS_MODULE:-}" ]]; then
-  load_module "$RYDBERG_HFSS_MODULE"
 fi
 
 python3 - <<'PY'

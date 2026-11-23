@@ -1,0 +1,11 @@
+# Optional stack for scripts/adaptive_search.py after `pip install -e .`.
+# The legacy sweep workflow does not import these packages.
+# Pins are the versions exercised by the synthetic suite.
+# Python 3.11 or newer. CPU only; a GPU is not required.
+torch==2.15.0
+botorch==0.18.1
+gpytorch==1.15.2
+linear_operator==0.6.1
+numpy==2.5.4
+scipy==1.18.1
+matplotlib>=3.8

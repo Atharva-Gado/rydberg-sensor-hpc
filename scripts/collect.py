@@ -7,7 +7,7 @@ The original parts folder still works:
 A prepared run directory is checked against its design list. Missing,
 duplicate, and failed jobs are recorded, and whatever rows exist are kept.
 
-    python scripts/collect.py --run runs/hfss-c1
+    python scripts/collect.py --run runs/fake-c1
 
 ``--run`` exits 2 when the design list is not fully satisfied.
 """

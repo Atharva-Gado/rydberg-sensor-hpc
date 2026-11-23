@@ -356,12 +356,12 @@ def _write_charts(output: Path, summaries: list[Summary], pyplot: Any) -> list[d
 def _chart_title(item: Summary) -> str:
     manifest = item.assessment.manifest
     if manifest.mode == "fake" and manifest.timing_source == "synthetic":
-        return "FAKE — synthetic timing for the comparison check, not an HFSS result"
+        return "FAKE — synthetic timing for the comparison check"
     if manifest.mode == "fake":
-        return "FAKE — placeholder fields, not an HFSS result"
+        return "FAKE — placeholder fields, not a physical measurement"
     if manifest.timing_source == "synthetic":
-        return "Synthetic timing — not a measured HFSS batch"
-    return "HFSS batch concurrency"
+        return "Synthetic timing — not a measured batch"
+    return "Batch concurrency"
 
 
 def _empty_title(summaries: list[Summary]) -> str:

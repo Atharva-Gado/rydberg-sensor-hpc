@@ -1,16 +1,12 @@
 """One vapor-cell design in, one result row out.
 
-``fake`` mode uses placeholder fields so the workflow can be checked on a
-machine without ANSYS HFSS. Those rows are marked FAKE.
-
-``hfss`` mode calls the lab adapter named in a config file. A missing
-config, a failed run, or invalid fields become an ERROR row. This mode
-never substitutes placeholder fields.
+``fake`` mode uses placeholder fields so the workflow can be checked without
+a solver. Those rows are marked FAKE. ``--mode hfss`` and ``--config`` are
+rejected and do not write a result.
 
 Examples:
     python scripts/run_one.py 0.5
     python scripts/run_one.py --list simulations/slot_widths.csv
-    python scripts/run_one.py 0.5 --mode hfss --config simulations/hfss_config.json
 """
 
 import argparse
@@ -20,12 +16,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TypedDict
 
-from hfss_adapter import HfssError, refuse_fake, run_adapter
-
 ROOT = Path(__file__).resolve().parent.parent
 
 TOTAL_WIDTH_MM = 10.0
 MODES = ("fake", "hfss")
+HFSS_REMOVED = (
+    "HFSS support has been removed. This command did not create a run directory "
+    "and did not submit a job. It will not fall back to fake."
+)
 
 COLUMNS = [
     "slot_width_mm",
@@ -54,7 +52,7 @@ def rail_width_mm(slot_width_mm: float) -> float:
 
 
 def fake_fields(slot_width_mm: float) -> tuple[float, float]:
-    """Stand-in for HFSS. Narrower slots get a slightly larger mean field.
+    """Placeholder fields. Narrower slots get a slightly larger mean field.
 
     These numbers are not a physics result.
     """
@@ -67,9 +65,7 @@ def data_label_for(mode: str) -> str:
     """Label stored beside every batch output. FAKE is only the placeholder mode."""
     if mode == "fake":
         return "FAKE"
-    if mode == "hfss":
-        return "HFSS"
-    return "UNKNOWN"
+    raise ValueError(HFSS_REMOVED)
 
 
 def run_one(
@@ -87,17 +83,11 @@ def run_one(
             slot_width_mm,
             f"slot width must be between 0 and {TOTAL_WIDTH_MM:g} mm",
         )
-    if mode == "fake":
-        mean_e, max_e = fake_fields(slot_width_mm)
-        return success_row(slot_width_mm, mean_e, max_e, "FAKE")
-
-    try:
-        if config is None:
-            raise HfssError("hfss mode requires a config file")
-        mean_e, max_e = run_adapter(slot_width_mm, config, work_dir=work_dir)
-    except HfssError as exc:
-        return failed_row(slot_width_mm, refuse_fake(str(exc)))
-    return success_row(slot_width_mm, mean_e, max_e, "OK")
+    if mode != "fake" or config is not None:
+        return failed_row(slot_width_mm, HFSS_REMOVED)
+    del work_dir
+    mean_e, max_e = fake_fields(slot_width_mm)
+    return success_row(slot_width_mm, mean_e, max_e, "FAKE")
 
 
 def failed_row(slot_width_mm: float, message: str) -> ResultRow:
@@ -207,12 +197,12 @@ def main(argv: list[str] | None = None) -> int:
         "--mode",
         choices=MODES,
         default="fake",
-        help="fake writes placeholder FAKE rows; hfss calls the lab adapter",
+        help="fake writes placeholder FAKE rows; hfss is rejected",
     )
     parser.add_argument(
         "--config",
         type=Path,
-        help="HFSS adapter config. Required for --mode hfss",
+        help="Removed. Passing this flag is rejected.",
     )
     namespace = parser.parse_args(arguments)
     slot_width = namespace.slot_width_mm
@@ -225,12 +215,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if design_list is not None and slot_width is not None:
         parser.error("give a slot width or --list, not both")
-    if mode == "fake" and config is not None:
-        parser.error("config is only used with --mode hfss")
-    if output is not None and not isinstance(output, Path):
-        print("error: invalid arguments", file=sys.stderr)
+    if mode == "hfss" or config is not None:
+        print(f"error: {HFSS_REMOVED}", file=sys.stderr)
         return 1
-    if config is not None and not isinstance(config, Path):
+    if output is not None and not isinstance(output, Path):
         print("error: invalid arguments", file=sys.stderr)
         return 1
 
@@ -238,10 +226,6 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(design_list, Path):
             print("error: invalid arguments", file=sys.stderr)
             return 1
-        if mode == "hfss" and output is None:
-            parser.error(
-                "hfss --list requires --output so results/fake_sweep.csv is left unchanged"
-            )
         target = output or ROOT / "results" / "fake_sweep.csv"
         rows = [run_one(width, mode=mode, config=config) for width in read_slot_widths(design_list)]
         write_rows(target, rows)

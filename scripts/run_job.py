@@ -1,7 +1,7 @@
 """Run one prepared task. Slurm calls this once per array index.
 
 Example:
-    python scripts/run_job.py --run runs/hfss-c1 --task 1
+    python scripts/run_job.py --run runs/fake-c1 --task 1
 """
 
 import argparse

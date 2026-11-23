@@ -1,2 +1,3 @@
-# Sweep jobs use the Python standard library plus the lab HFSS/PyAEDT stack.
-# Laptop plots use requirements-analysis.txt.
+# The fake sweep uses the Python standard library.
+# Charts use requirements-analysis.txt.
+# Adaptive search uses an editable install plus requirements-search.txt.

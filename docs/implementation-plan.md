@@ -1,5 +1,7 @@
 # openEMS Simulation and Optimization Plan
 
+Repository note, 2026-11-22: the search controller lives in `optimization/adaptive/`. Synthetic search and the injected openEMS interface have been checked. Physical approval and cluster execution have not. Euler fake Slurm tools are a separate development path in `scripts/sweep.py` and `slurm/`. They are not the openEMS scheduler. The design steps below are unchanged.
+
 ## Aim
 
 Automate electromagnetic simulations of glass vapor-cell geometries for

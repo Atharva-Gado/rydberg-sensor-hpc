@@ -5,8 +5,6 @@ directory that a cluster job writes. Placeholder mode is marked FAKE.
 
 Examples:
     python scripts/run_sweep.py --mode fake --concurrency 1 --run-id mac-fake-c1
-    python scripts/run_sweep.py --mode hfss --config simulations/hfss_config.json \\
-        --concurrency 1 --run-id hfss-c1
 """
 
 import argparse
@@ -14,7 +12,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from run_one import ROOT
+from run_one import HFSS_REMOVED, ROOT
 from workflow import WorkflowError, collect_run, prepare_run
 
 
@@ -52,6 +50,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if runs_root is not None and not isinstance(runs_root, Path):
         print("error: invalid arguments", file=sys.stderr)
+        return 1
+    if mode == "hfss" or config is not None:
+        print(f"error: {HFSS_REMOVED}", file=sys.stderr)
         return 1
 
     try:

@@ -1,4 +1,4 @@
-"""Check the batch workflow on a machine without HFSS.
+"""Check the fake batch workflow, including rejection of the removed HFSS mode.
 
 Runs the Mac fake campaign, a known 10-second schedule, and the failure
 cases that must stay out of the speedup table. Exits 0 only if every check
@@ -33,7 +33,7 @@ def main() -> int:
     try:
         _check_readme()
         _check_single_process(snapshot_fake)
-        _check_hfss_refusals()
+        _check_removed_hfss()
         _check_known_schedule()
         _check_ambiguous_baseline()
         _check_mac_campaign(snapshot_fake)
@@ -81,146 +81,35 @@ def _check_single_process(snapshot_fake: bytes) -> None:
     check("ERROR" in refused.stdout and "FAKE" not in refused.stdout, "width 0 is ERROR")
 
 
-def _check_hfss_refusals() -> None:
+def _check_removed_hfss() -> None:
+    """Reject the removed mode and flags before any run directory or scheduler call."""
+    phrase = "will not fall back to fake"
     with _temp_dir() as temp:
+        before_names = _run_names()
         missing = temp / "missing.csv"
         refused = run(
+            ["scripts/run_one.py", "0.5", "--mode", "hfss", "--output", str(missing)],
+            ok=(1,),
+        )
+        check(phrase in refused.stderr, "run_one rejects hfss mode")
+        check("FAKE" not in refused.stdout, "run_one hfss does not print a fake row")
+        check(not missing.exists(), "run_one hfss does not write an output table")
+        configured = run(
             [
                 "scripts/run_one.py",
                 "0.5",
-                "--mode",
-                "hfss",
+                "--config",
+                str(temp / "unused.json"),
                 "--output",
                 str(missing),
             ],
             ok=(1,),
         )
-        check(
-            "refusing to fall back to fake" in refused.stderr,
-            "missing config says it will not fall back",
-        )
-        row = _only_row(missing)
-        check(row["status"] == "ERROR", "missing config status is ERROR")
-        check(row["mean_E_V_per_m"] == "", "missing config does not invent a mean field")
-        check(row["max_E_V_per_m"] == "", "missing config does not invent a max field")
-        check("3.0" not in row["mean_E_V_per_m"], "missing config is not the fake 0.5 mm field")
+        check(phrase in configured.stderr, "run_one rejects a config flag")
+        check(not missing.exists(), "run_one config flag does not write an output table")
 
-        template = run(
-            [
-                "scripts/run_one.py",
-                "0.5",
-                "--mode",
-                "hfss",
-                "--config",
-                "simulations/hfss_config.example.json",
-            ],
-            ok=(1,),
-        )
-        combined = template.stdout + template.stderr
-        check(
-            "NotImplementedError" in combined or "not connected" in combined,
-            "template adapter fails closed",
-        )
-        check(
-            template.stdout.strip().endswith(
-                "ERROR | " + template.stdout.strip().split("|")[-1].strip()
-            )
-            or "ERROR" in template.stdout,
-            "template result is ERROR",
-        )
-        check("FAKE" not in template.stdout.split("|")[-1], "template status word is not FAKE")
-
-        bad = temp / "bad_adapter.py"
-        bad.write_text(
-            "def run_slot(slot_width_mm, settings):\n"
-            "    return {'mean_E_V_per_m': -1.0, 'max_E_V_per_m': 1.0}\n",
-            encoding="utf-8",
-        )
-        bad_config = _config(temp / "bad.json", bad)
-        invalid = temp / "invalid.csv"
-        invalid_run = run(
-            [
-                "scripts/run_one.py",
-                "0.5",
-                "--mode",
-                "hfss",
-                "--config",
-                str(bad_config),
-                "--output",
-                str(invalid),
-            ],
-            ok=(1,),
-        )
-        invalid_row = _only_row(invalid)
-        check(invalid_row["status"] == "ERROR", "invalid adapter output is ERROR")
-        check(invalid_row["mean_E_V_per_m"] == "", "invalid numbers are not stored as a result")
-        check(
-            "refusing to fall back to fake" in invalid_run.stderr,
-            "invalid output does not fall back",
-        )
-
-        numpy_adapter = temp / "numpy_adapter.py"
-        numpy_adapter.write_text(
-            "import numpy as np\n"
-            "def run_slot(slot_width_mm, settings):\n"
-            "    return {'mean_E_V_per_m': np.float64(10.0), 'max_E_V_per_m': np.float64(12.5)}\n",
-            encoding="utf-8",
-        )
-        numpy_csv = temp / "numpy.csv"
-        run(
-            [
-                "scripts/run_one.py",
-                "0.5",
-                "--mode",
-                "hfss",
-                "--config",
-                str(_config(temp / "numpy.json", numpy_adapter)),
-                "--output",
-                str(numpy_csv),
-            ]
-        )
-        numpy_row = _only_row(numpy_csv)
-        check(numpy_row["status"] == "OK", "numpy magnitudes are accepted as HFSS output")
-        check(numpy_row["mean_E_V_per_m"] == "10.0", "adapter mean is kept")
-        check(numpy_row["max_E_V_per_m"] == "12.5", "adapter max is kept")
-        check(numpy_row["status"] != "FAKE", "successful hfss row is not FAKE")
-
-        crashing = temp / "crash_adapter.py"
-        crashing.write_text(
-            "def run_slot(slot_width_mm, settings):\n"
-            "    raise RuntimeError('license checkout failed')\n",
-            encoding="utf-8",
-        )
-        crash_list = temp / "one.csv"
-        _write_list(crash_list, [0.5])
-        crash_root = temp / "runs"
-        crashed = run(
-            [
-                "scripts/run_sweep.py",
-                "--mode",
-                "hfss",
-                "--config",
-                str(_config(temp / "crash.json", crashing)),
-                "--concurrency",
-                "1",
-                "--run-id",
-                "hfss-crash",
-                "--list",
-                str(crash_list),
-                "--runs-root",
-                str(crash_root),
-            ],
-            ok=(2,),
-        )
-        crash_row = _only_row(crash_root / "hfss-crash" / "jobs" / "0001" / "result.csv")
-        log = (crash_root / "hfss-crash" / "jobs" / "0001" / "log.txt").read_text(encoding="utf-8")
-        check(crash_row["status"] == "ERROR", "adapter exception is recorded as ERROR")
-        check("license checkout failed" in crash_row["error"], "adapter exception text is kept")
-        check("refusing to fall back to fake" in crashed.stderr, "batch failure does not fall back")
-        check("data_label=HFSS" in log, "failed hfss job stays labeled HFSS")
-        check("status=FAKE" not in log, "failed hfss log is not marked FAKE")
-
-        absent = run(
+        runs = temp / "runs"
+        sweep = run(
             [
                 "scripts/run_sweep.py",
                 "--mode",
@@ -228,52 +117,202 @@ def _check_hfss_refusals() -> None:
                 "--concurrency",
                 "1",
                 "--run-id",
-                "hfss-no-config",
+                "removed-sweep",
                 "--runs-root",
-                str(crash_root),
+                str(runs),
             ],
             ok=(1,),
         )
-        check(
-            "refusing to fall back to fake" in absent.stderr,
-            "batch without config refuses fake mode",
-        )
-        check(
-            not (crash_root / "hfss-no-config").exists(),
-            "batch without config does not create a run",
-        )
-
+        check(phrase in sweep.stderr, "run_sweep rejects hfss mode")
+        check(not (runs / "removed-sweep").exists(), "run_sweep hfss creates no run")
         prepared = run(
             [
                 "scripts/prepare_run.py",
                 "--run-id",
-                "hfss-deleted-config",
+                "removed-prepare",
                 "--mode",
                 "hfss",
-                "--config",
-                str(_config(temp / "keep.json", numpy_adapter)),
                 "--concurrency",
                 "1",
-                "--list",
-                str(crash_list),
                 "--runs-root",
-                str(crash_root),
-            ]
-        )
-        run_dir = _run_dir_from(prepared.stdout)
-        (run_dir / "config.json").unlink()
-        deleted = run(
-            ["scripts/run_job.py", "--run", str(run_dir), "--task", "1"],
+                str(runs),
+            ],
             ok=(1,),
         )
-        deleted_row = _only_row(run_dir / "jobs" / "0001" / "result.csv")
-        check(deleted.returncode == 1, "job records a deleted config and exits non-zero")
-        check(deleted_row["status"] == "ERROR", "deleted config stays ERROR")
-        check(deleted_row["mean_E_V_per_m"] == "", "deleted config writes no field")
-        check(
-            "refusing to fall back to fake" in deleted_row["error"],
-            "deleted config records the refusal",
+        check("did not create a run directory" in prepared.stderr, "prepare_run rejects hfss")
+        check(not (runs / "removed-prepare").exists(), "prepare_run hfss creates no directory")
+        flagged = run(
+            [
+                "scripts/prepare_run.py",
+                "--run-id",
+                "removed-flag",
+                "--mode",
+                "fake",
+                "--concurrency",
+                "1",
+                "--hfss-module",
+                "not-a-module",
+                "--runs-root",
+                str(runs),
+            ],
+            ok=(1,),
         )
+        check(phrase in flagged.stderr, "prepare_run rejects the removed module flag")
+        check(not (runs / "removed-flag").exists(), "prepare_run flag creates no directory")
+        for label, module_args in (
+            ("empty module", ["--hfss-module", ""]),
+            ("equals module", ["--hfss-module="]),
+            ("repeated empty module", ["--hfss-module", "removed", "--hfss-module", ""]),
+        ):
+            prepared_empty = run(
+                [
+                    "scripts/prepare_run.py",
+                    "--run-id",
+                    "removed-empty",
+                    "--mode",
+                    "fake",
+                    "--concurrency",
+                    "1",
+                    *module_args,
+                    "--runs-root",
+                    str(runs),
+                ],
+                ok=(1,),
+            )
+            check(phrase in prepared_empty.stderr, f"prepare_run rejects {label}")
+            check(
+                not (runs / "removed-empty").exists(),
+                f"prepare_run {label} creates no directory",
+            )
+
+        env, log = _fake_slurm(temp / "tools")
+        cases = (
+            (["smoke", "--mode", "hfss"], "hfss smoke"),
+            (["smoke", "--mode", "hfss", "--cluster", "euler"], "hfss euler smoke"),
+            (["smoke", "--mode", "hfss", "--cluster", "chtc"], "hfss chtc smoke"),
+            (["benchmark", "--mode", "hfss", "--caps", "1"], "hfss benchmark"),
+            (["smoke", "--mode", "fake", "--hfss-module", "not-a-module"], "nonempty module"),
+            (["smoke", "--mode", "fake", "--hfss-module", ""], "empty module"),
+            (["smoke", "--mode", "fake", "--hfss-module="], "equals module"),
+            (
+                ["smoke", "--mode", "fake", "--hfss-module", "removed", "--hfss-module", ""],
+                "repeated empty module",
+            ),
+            (["smoke", "--mode", "fake", "--hfss-module=", "--dry-run"], "dry-run equals module"),
+            (
+                [
+                    "benchmark",
+                    "--mode",
+                    "fake",
+                    "--caps",
+                    "1",
+                    "--hfss-module",
+                    "removed",
+                    "--hfss-module",
+                    "",
+                    "--dry-run",
+                ],
+                "dry-run repeated empty module",
+            ),
+            (
+                ["smoke", "--mode", "fake", "--config", str(temp / "unused.json")],
+                "removed config",
+            ),
+        )
+        for extra, label in cases:
+            if log.exists():
+                log.unlink()
+            result = run(
+                [
+                    "scripts/sweep.py",
+                    *extra,
+                    "--partition",
+                    "instruction",
+                    "--time",
+                    "00:30:00",
+                    "--mem",
+                    "2G",
+                    "--runs-root",
+                    str(runs),
+                ],
+                ok=(1,),
+                env=env,
+            )
+            check(
+                "did not create a run directory" in result.stderr,
+                f"{label} rejects removed input",
+            )
+            check("did not submit" in result.stderr, f"{label} does not submit")
+            check(phrase in result.stderr, f"{label} does not fall back to fake")
+            check("submitted=no" not in result.stdout, f"{label} is not a successful plan")
+            check("DRY_RUN=1" not in result.stdout, f"{label} does not print a plan")
+            check(not log.exists(), f"{label} does not call sbatch")
+            check(not runs.exists() or not any(runs.iterdir()), f"{label} creates no run")
+        if log.exists():
+            log.unlink()
+        allowed = run(
+            [
+                "scripts/sweep.py",
+                "smoke",
+                "--mode",
+                "fake",
+                "--partition",
+                "instruction",
+                "--time",
+                "00:30:00",
+                "--mem",
+                "2G",
+                "--runs-root",
+                str(runs),
+                "--dry-run",
+            ],
+            env=env,
+        )
+        check("mode=fake" in allowed.stdout, "valid fake dry-run keeps its mode")
+        check("submitted=no" in allowed.stdout, "valid fake dry-run prints its plan")
+        check(not log.exists(), "valid fake dry-run does not call sbatch")
+        check(not runs.exists() or not any(runs.iterdir()), "valid fake dry-run creates no run")
+        kept = run(
+            [
+                "scripts/prepare_run.py",
+                "--run-id",
+                "kept-fake",
+                "--mode",
+                "fake",
+                "--concurrency",
+                "1",
+                "--runs-root",
+                str(runs),
+            ]
+        )
+        check("RUN_DIR=" in kept.stdout, "valid fake prepare still creates a run")
+        check((runs / "kept-fake" / "manifest.json").is_file(), "valid fake manifest exists")
+        submit = subprocess.run(
+            [
+                "bash",
+                "slurm/submit_sweep.sh",
+                "--run-id",
+                "removed-submit",
+                "--mode",
+                "hfss",
+                "--concurrency",
+                "1",
+                "--partition",
+                "instruction",
+                "--time",
+                "00:30:00",
+                "--mem",
+                "2G",
+            ],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        check(submit.returncode != 0, "submit script rejects hfss mode")
+        check(phrase in submit.stderr, "submit script does not fall back to fake")
+        check("submitting" not in submit.stderr, "submit script does not reach sbatch")
+        check(_run_names() == before_names, "removed commands create no default run")
 
 
 def _check_known_schedule() -> None:
@@ -600,74 +639,6 @@ def _check_real_failures() -> None:
         missing_task = run(["scripts/run_job.py", "--run", str(job_dir), "--task", "2"], ok=(1,))
         check("outside" in missing_task.stderr, "an unknown task id is rejected")
 
-        success = temp / "ok_adapter.py"
-        success.write_text(
-            "def run_slot(slot_width_mm, settings):\n"
-            "    return {'mean_E_V_per_m': 10.0, 'max_E_V_per_m': 12.5}\n",
-            encoding="utf-8",
-        )
-        run(
-            [
-                "scripts/run_sweep.py",
-                "--mode",
-                "fake",
-                "--concurrency",
-                "1",
-                "--run-id",
-                "group-fake",
-                "--list",
-                "simulations/slot_widths.csv",
-                "--runs-root",
-                str(runs),
-            ]
-        )
-        run(
-            [
-                "scripts/run_sweep.py",
-                "--mode",
-                "hfss",
-                "--config",
-                str(_config(temp / "ok.json", success)),
-                "--concurrency",
-                "1",
-                "--run-id",
-                "group-hfss",
-                "--list",
-                "simulations/slot_widths.csv",
-                "--runs-root",
-                str(runs),
-            ]
-        )
-        grouped = temp / "grouped"
-        run(
-            [
-                "scripts/analyze_runs.py",
-                "--runs",
-                str(runs / "group-fake"),
-                str(runs / "group-hfss"),
-                "--output",
-                str(grouped),
-            ]
-        )
-        groups = {row["comparison_group"] for row in _rows(grouped / "summary.csv")}
-        check(len(groups) == 2, "fake and hfss runs are not one comparison")
-        hfss_rows = _rows(runs / "group-hfss" / "sweep.csv")
-        check(all(row["status"] == "OK" for row in hfss_rows), "hfss sweep status is OK")
-        check(
-            all(row["mean_E_V_per_m"] == "10.0" for row in hfss_rows),
-            "hfss sweep uses adapter fields",
-        )
-        check(all(row["status"] != "FAKE" for row in hfss_rows), "hfss sweep is not labeled FAKE")
-        report = json.loads((grouped / "report.json").read_text(encoding="utf-8"))
-        titles = [chart["title"] for chart in report["charts"]]
-        check(
-            any("FAKE" in title for title in titles), "mixed analysis still badges the fake chart"
-        )
-        check(
-            any(title == "HFSS batch concurrency" for title in titles),
-            "hfss chart is not badged FAKE",
-        )
-
 
 def _check_legacy_collect(snapshot_fake: bytes) -> None:
     with _temp_dir() as temp:
@@ -783,20 +754,6 @@ def _temp_dir() -> Generator[Path, None, None]:
         yield Path(name)
 
 
-def _config(path: Path, adapter: Path) -> Path:
-    path.write_text(
-        json.dumps(
-            {
-                "adapter": f"{adapter.resolve()}:run_slot",
-                "model": "unit-test-model",
-                "setup": "unit-test-setup",
-            }
-        ),
-        encoding="utf-8",
-    )
-    return path
-
-
 def _write_list(path: Path, widths: list[float]) -> None:
     lines = ["slot_width_mm", *[str(width) for width in widths]]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -854,22 +811,25 @@ def check(condition: bool, message: str) -> None:
 def _check_docs() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     guide = (ROOT / "docs" / "USER_GUIDE.md").read_text(encoding="utf-8")
-    template = (ROOT / "simulations" / "hfss_adapter_template.py").read_text(encoding="utf-8")
     array = (ROOT / "slurm" / "sweep_array.sh").read_text(encoding="utf-8")
     sweep_py = (ROOT / "scripts" / "sweep.py").read_text(encoding="utf-8")
     sweep_cli = (ROOT / "scripts" / "sweep_cli.py").read_text(encoding="utf-8")
     check("docs/USER_GUIDE.md" in readme, "README links to the user guide")
-    check("HFSS license holder" in readme, "README names the HFSS owner")
-    check("analysis lead" in readme, "README names the report owner")
-    check("Euler fake smoke" in readme, "README has the Euler fake TODO")
-    check("module load ansys" not in readme + guide + array, "docs do not assume an HFSS module")
+    check("docs/ADAPTIVE_SEARCH.md" in readme, "README links to the adaptive-search guide")
+    check("Euler fake smoke" in readme, "README has the Euler fake check")
+    check(
+        "Nick" in readme and "Atharva" in readme and "Chenchen" in readme,
+        "README names teammates",
+    )
+    check("module load ansys" not in readme + guide + array, "docs do not assume a solver module")
     check("partition=shared" not in array, "array script does not pin a partition")
     check("instruction" in guide and "sinfo" in guide, "guide says to confirm the partition")
     check("another scheduler" in guide, "guide covers a non-Slurm lab")
-    check("--cluster chtc" in guide, "user guide sends real HFSS to CHTC")
     check("If the lab uses Slurm" in guide, "user guide has a Slurm section")
     check("HTCondor" in guide, "guide covers HTCondor")
     check("not_computable" in guide, "user guide names not_computable")
+    check("openEMS scheduling is not connected" in guide, "guide separates fake tools from openEMS")
+    check("--mode hfss" not in guide and "--mode hfss" not in readme, "docs do not teach hfss mode")
     check(
         "python3 scripts/run_sweep.py --mode fake --concurrency 1 --run-id mac-fake-c1" in guide,
         "user guide has the local sweep command",
@@ -880,10 +840,9 @@ def _check_docs() -> None:
         "does not send an Euler job to CHTC" in sweep_cli,
         "help says cluster does not transfer the job",
     )
-    check("Euler is the benchmark site" not in readme + guide, "Euler is not the HFSS site")
-    check("TODO(lab)" in template, "template marks the lab TODOs")
     check(
-        "work_dir" in template and ".aedt" in template, "template explains the private project copy"
+        "Euler is the benchmark site" not in readme + guide,
+        "Euler is not called the benchmark site",
     )
     check("Python 3.11" in sweep_py, "old Python is told how to recover")
     check(
@@ -899,14 +858,10 @@ def _check_user_entry(snapshot_fake: bytes) -> None:
     with _temp_dir() as temp:
         env, log = _fake_slurm(temp)
         _check_dry_run(env, log)
-        _check_hfss_rejects_euler(temp, env, log)
-        _check_missing_hfss_config(temp, env, log)
         _check_chtc_report_is_separate(temp, env)
         _check_simulated_smoke(temp, env, log)
         _check_simulated_benchmark(temp)
         _check_simulated_failure(temp)
-        _check_hfss_stays_error(temp)
-        _check_private_work_dirs(temp)
     first_dirs = _check_demo(snapshot_fake)
     _check_demo_report(first_dirs, snapshot_fake)
     second_dirs = _check_demo(snapshot_fake)
@@ -1081,72 +1036,6 @@ def _check_dry_run(env: dict[str, str], log: Path) -> None:
     )
 
 
-def _check_hfss_rejects_euler(temp: Path, env: dict[str, str], log: Path) -> None:
-    runs = temp / "rejected-runs"
-    runs.mkdir()
-    before = _run_names()
-    cases = (
-        ["smoke", "--mode", "hfss"],
-        ["smoke", "--mode", "hfss", "--cluster", "euler"],
-        ["benchmark", "--mode", "hfss", "--caps", "1"],
-        ["benchmark", "--mode", "hfss", "--caps", "1", "--cluster", "Euler"],
-    )
-    for extra in cases:
-        if log.exists():
-            log.unlink()
-        result = run(
-            [
-                "scripts/sweep.py",
-                *extra,
-                "--partition",
-                "instruction",
-                "--time",
-                "00:30:00",
-                "--mem",
-                "2G",
-                "--config",
-                "simulations/hfss_config.example.json",
-                "--runs-root",
-                str(runs),
-            ],
-            ok=(1,),
-            env=env,
-        )
-        check("requires --cluster chtc" in result.stderr, f"{extra} requires chtc")
-        check("did not submit" in result.stderr, f"{extra} stops before submit")
-        check("did not create a run directory" in result.stderr, f"{extra} stops before a run")
-        check("submitted=no" not in result.stdout, f"{extra} is not a dry-run plan")
-        check(not log.exists(), f"{extra} does not call sbatch")
-        check(not any(runs.iterdir()), f"{extra} leaves the runs root empty")
-    check(_run_names() == before, "rejected hfss commands create no default run")
-    low = temp / "low-level"
-    run(
-        [
-            "scripts/prepare_run.py",
-            "--run-id",
-            "low-level-euler-hfss",
-            "--mode",
-            "hfss",
-            "--concurrency",
-            "1",
-            "--config",
-            "simulations/hfss_config.example.json",
-            "--cluster",
-            "euler",
-            "--scheduler",
-            "slurm",
-            "--runs-root",
-            str(low),
-        ]
-    )
-    low_manifest = load_manifest(low / "low-level-euler-hfss" / "manifest.json")
-    check(low_manifest.mode == "hfss", "low-level prepare still accepts hfss")
-    check(
-        low_manifest.execution.cluster == "euler",
-        "low-level prepare still records the cluster it was given",
-    )
-
-
 def _check_chtc_report_is_separate(temp: Path, env: dict[str, str]) -> None:
     euler = run(_slurm_smoke(temp / "euler-labeled", cluster="euler"), env=env)
     chtc = run(_slurm_smoke(temp / "chtc-labeled", cluster="chtc"), env=env)
@@ -1174,38 +1063,6 @@ def _check_chtc_report_is_separate(temp: Path, env: dict[str, str]) -> None:
         comparison_group(load_manifest(path / "manifest.json")) for path in (euler_dir, chtc_dir)
     }
     check(len(groups) == 2, "the comparison identity includes the cluster label")
-
-
-def _check_missing_hfss_config(temp: Path, env: dict[str, str], log: Path) -> None:
-    if log.exists():
-        log.unlink()
-    missing = temp / "missing-hfss-config.json"
-    result = run(
-        [
-            "scripts/sweep.py",
-            "smoke",
-            "--mode",
-            "hfss",
-            "--partition",
-            "instruction",
-            "--time",
-            "00:30:00",
-            "--mem",
-            "2G",
-            "--cluster",
-            "chtc",
-            "--config",
-            str(missing),
-            "--dry-run",
-        ],
-        ok=(1,),
-        env=env,
-    )
-    check(
-        "refusing to fall back to fake" in result.stderr, "missing hfss config does not fall back"
-    )
-    check("submitted=no" not in result.stdout, "missing hfss config is not a successful plan")
-    check(not log.exists(), "missing hfss config does not call sbatch")
 
 
 def _check_simulated_smoke(temp: Path, env: dict[str, str], log: Path) -> None:
@@ -1292,96 +1149,11 @@ def _check_simulated_failure(temp: Path) -> None:
     )
 
 
-def _check_hfss_stays_error(temp: Path) -> None:
-    env, log = _fake_slurm(temp / "hfss-tools")
-    runs = temp / "hfss-runs"
-    result = run(
-        [
-            *_slurm_smoke(runs, mode="hfss"),
-            "--config",
-            "simulations/hfss_config.example.json",
-        ],
-        ok=(2,),
-        env=env,
-    )
-    check(
-        _submit_lines(log) == ["SUBMIT array=1-1%1"],
-        "a failed hfss smoke does not submit a fake job",
-    )
-    check("refusing to fall back to fake" in result.stderr, "failed hfss smoke stays an error")
-    run_dir = _all_run_dirs(result.stdout)[0]
-    row = _only_row(run_dir / "sweep.csv")
-    check(row["status"] == "ERROR", "failed hfss smoke records ERROR")
-    check(row["status"] != "FAKE", "failed hfss smoke is not labeled FAKE")
-    check("FAKE" not in row["status"], "failed hfss status word is not FAKE")
-    log_text = (run_dir / "jobs" / "0001" / "log.txt").read_text(encoding="utf-8")
-    check("work_dir=" in log_text, "hfss job log records its private work directory")
-    check(
-        load_manifest(run_dir / "manifest.json").execution.cluster == "chtc",
-        "the high-level hfss smoke records chtc",
-    )
-
-
-def _check_private_work_dirs(temp: Path) -> None:
-    env, _log = _fake_slurm(temp / "work-tools")
-    shared = temp / "shared.aedt"
-    shared.write_text("original-project", encoding="utf-8")
-    adapter = temp / "work_adapter.py"
-    adapter.write_text(
-        "from pathlib import Path\n"
-        "def run_slot(slot_width_mm, settings):\n"
-        "    work = Path(str(settings['work_dir']))\n"
-        "    work.mkdir(parents=True, exist_ok=True)\n"
-        "    (work / 'marker.txt').write_text(str(slot_width_mm), encoding='utf-8')\n"
-        "    model = Path(str(settings['model']))\n"
-        "    if model.read_text(encoding='utf-8') != 'original-project':\n"
-        "        raise RuntimeError('shared model was already modified')\n"
-        "    return {'mean_E_V_per_m': 4.0, 'max_E_V_per_m': 8.0}\n",
-        encoding="utf-8",
-    )
-    config = _config(temp / "work.json", adapter)
-    config.write_text(
-        json.dumps(
-            {
-                "adapter": f"{adapter.resolve()}:run_slot",
-                "model": str(shared.resolve()),
-                "setup": "unit-test-setup",
-                "design": "unit-test-design",
-            }
-        ),
-        encoding="utf-8",
-    )
-    design_list = temp / "two.csv"
-    _write_list(design_list, [0.4, 0.5])
-    runs = temp / "work-runs"
-    result = run(
-        _slurm_benchmark(runs, "1", list_path=design_list, mode="hfss", config=config),
-        env=env,
-    )
-    run_dir = _all_run_dirs(result.stdout)[0]
-    first = run_dir / "jobs" / "0001" / "work" / "marker.txt"
-    second = run_dir / "jobs" / "0002" / "work" / "marker.txt"
-    check(first.is_file() and second.is_file(), "each job received a work directory")
-    check(
-        first.read_text(encoding="utf-8") != second.read_text(encoding="utf-8"),
-        "work directories differ",
-    )
-    check(first.resolve().parent != second.resolve().parent, "jobs do not share one work directory")
-    check(
-        shared.read_text(encoding="utf-8") == "original-project",
-        "the shared project file was not modified",
-    )
-    check(
-        all(row["status"] == "OK" for row in _rows(run_dir / "sweep.csv")),
-        "private-work hfss rows are OK",
-    )
-
-
 def _check_demo(snapshot_fake: bytes) -> list[Path]:
     result = run(["scripts/sweep.py", "demo"])
     check("data_label=FAKE" in result.stdout, "demo labels the rows FAKE")
     check(
-        "not an Euler or HFSS measurement" in result.stdout,
+        "not an Euler or cluster measurement" in result.stdout,
         "demo says these times are local placeholders",
     )
     run_dirs = _all_run_dirs(result.stdout)
@@ -1491,7 +1263,7 @@ def _fake_slurm(directory: Path) -> tuple[dict[str, str], Path]:
 
 def _slurm_smoke(runs: Path, mode: str = "fake", cluster: str | None = None) -> list[str]:
     if cluster is None:
-        cluster = "chtc" if mode == "hfss" else "simulated-slurm"
+        cluster = "simulated-slurm"
     return [
         "scripts/sweep.py",
         "smoke",
@@ -1515,11 +1287,10 @@ def _slurm_benchmark(
     *caps: str,
     list_path: Path | None = None,
     mode: str = "fake",
-    config: Path | None = None,
     cluster: str | None = None,
 ) -> list[str]:
     if cluster is None:
-        cluster = "chtc" if mode == "hfss" else "simulated-slurm"
+        cluster = "simulated-slurm"
     command = [
         "scripts/sweep.py",
         "benchmark",
@@ -1540,8 +1311,6 @@ def _slurm_benchmark(
     ]
     if list_path is not None:
         command.extend(["--list", str(list_path)])
-    if config is not None:
-        command.extend(["--config", str(config)])
     return command
 
 

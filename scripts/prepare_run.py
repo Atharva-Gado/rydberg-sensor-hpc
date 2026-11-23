@@ -6,20 +6,20 @@ run. Pass them when the jobs will be submitted to a scheduler so the
 manifest records the same identity the comparison uses.
 
 Example:
-    python scripts/prepare_run.py --run-id chtc-c1 --mode hfss \\
-        --config simulations/hfss_config.json --concurrency 1 \\
-        --cluster chtc --scheduler slurm --partition LAB_PARTITION \\
-        --time 01:00:00 --mem 8G
+    python scripts/prepare_run.py --run-id euler-c1 --mode fake \\
+        --concurrency 1 --cluster euler --scheduler slurm \\
+        --partition instruction --time 00:30:00 --mem 2G
 
 This script records the cluster you pass. It does not submit, and it does
-not move the job to that cluster. The high-level smoke and benchmark
-commands are what require --cluster chtc for hfss mode.
+not move the job to that cluster. --mode hfss, --config, and --hfss-module
+are rejected before a run directory is created.
 """
 
 import argparse
 import sys
 from pathlib import Path
 
+from run_one import HFSS_REMOVED
 from workflow import WorkflowError, load_manifest, make_execution, prepare_run
 
 
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mem", default="")
     parser.add_argument("--python-module", default="")
     parser.add_argument("--venv", default="")
-    parser.add_argument("--hfss-module", default="")
+    parser.add_argument("--hfss-module", default=argparse.SUPPRESS)
     namespace = parser.parse_args(arguments)
     run_id = namespace.run_id
     mode = namespace.mode
@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     memory = namespace.mem
     python_module = namespace.python_module
     venv = namespace.venv
-    hfss_module = namespace.hfss_module
+    hfss_module = getattr(namespace, "hfss_module", None)
     if not isinstance(run_id, str) or not isinstance(mode, str):
         print("error: invalid arguments", file=sys.stderr)
         return 1
@@ -83,10 +83,12 @@ def main(argv: list[str] | None = None) -> int:
         memory,
         python_module,
         venv,
-        hfss_module,
     )
     if not all(isinstance(item, str) for item in texts):
         print("error: invalid arguments", file=sys.stderr)
+        return 1
+    if mode == "hfss" or config is not None or hfss_module is not None:
+        print(f"error: {HFSS_REMOVED}", file=sys.stderr)
         return 1
     execution = None
     if any(texts):
@@ -99,7 +101,6 @@ def main(argv: list[str] | None = None) -> int:
                 memory=memory,
                 python_module=python_module,
                 venv=venv,
-                hfss_module=hfss_module,
             )
         except WorkflowError as exc:
             print(f"error: {exc}", file=sys.stderr)

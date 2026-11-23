@@ -22,9 +22,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict, cast
 
-from hfss_adapter import HfssError, load_settings, refuse_fake, resolve_adapter
 from run_one import (
     COLUMNS,
+    HFSS_REMOVED,
     ROOT,
     ResultRow,
     data_label_for,
@@ -57,7 +57,7 @@ class Execution:
     """Where a run was submitted and which per-job resources it requested.
 
     The comparison identity is the cluster, scheduler, partition, time limit,
-    memory, and requested Python or HFSS environment. Hostname and the
+    memory, and requested Python environment. Hostname and the
     submit-machine Python are recorded so the run can be audited, and they
     stay out of that identity so two login nodes on one cluster still match.
     """
@@ -258,27 +258,20 @@ def prepare_run(
 ) -> Path:
     """Copy the inputs into a new run directory and write manifest.json.
 
-    An existing run id is left untouched. HFSS mode checks that a config and
-    its adapter file exist, then stops if they do not. It does not create a
-    fake run instead.
+    An existing run id is left untouched. A removed HFSS mode or config is
+    rejected before this function creates a directory.
     """
     run_name = check_run_id(run_id)
+    if mode == "hfss" or config is not None or (execution is not None and execution.hfss_module):
+        raise WorkflowError(HFSS_REMOVED)
     mode_name = check_mode(mode)
     workers = check_concurrency(concurrency)
     if timing_source not in {"wall_clock", "synthetic"}:
         raise WorkflowError("timing_source must be wall_clock or synthetic")
-    if mode_name == "fake" and config is not None:
-        raise WorkflowError("config is only used with hfss mode")
-    if mode_name == "hfss" and config is None:
-        raise WorkflowError(refuse_fake("hfss mode requires a config file"))
 
     design_path = design_list.resolve()
     widths = read_slot_widths(design_path)
     _require_unique_widths(widths, design_path)
-    config_path = None if config is None else config.resolve()
-    if mode_name == "hfss":
-        _require_hfss_config(config_path)
-
     root = (ROOT / "runs" if runs_root is None else runs_root).resolve()
     run_dir = (root / run_name).resolve()
     if run_dir.parent != root:
@@ -297,14 +290,7 @@ def prepare_run(
         shutil.copyfile(design_path, design_copy)
         copied_widths = read_slot_widths(design_copy)
         config_file = ""
-        if mode_name == "hfss":
-            if config_path is None:
-                raise WorkflowError(refuse_fake("hfss mode requires a config file"))
-            shutil.copyfile(config_path, staging / "config.json")
-            config_file = "config.json"
-            settings = load_settings(staging / "config.json")
-        else:
-            settings = {"mode": "fake"}
+        settings = {"mode": "fake"}
         manifest = _build_manifest(
             run_id=run_name,
             mode=mode_name,
@@ -362,8 +348,6 @@ def execute_task(run_dir: Path, task_id: int) -> TaskOutcome:
     except Exception as exc:
         trace = traceback.format_exc()
         message = f"{type(exc).__name__}: {exc}"
-        if manifest.mode == "hfss":
-            message = refuse_fake(message)
         row = failed_row(width, message)
     ended = time.time()
     write_rows(job_dir / "result.csv", [row])
@@ -603,8 +587,10 @@ def check_run_id(run_id: str) -> str:
 
 
 def check_mode(mode: str) -> str:
-    if mode not in {"fake", "hfss"}:
-        raise WorkflowError("mode must be fake or hfss")
+    if mode == "hfss":
+        raise WorkflowError(HFSS_REMOVED)
+    if mode != "fake":
+        raise WorkflowError("mode must be fake")
     return mode
 
 
@@ -648,26 +634,6 @@ def comparison_group(manifest: Manifest) -> str:
         ]
     )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
-
-
-def require_hfss_config(config_path: Path) -> None:
-    """Stop when an HFSS config or its adapter file cannot be used.
-
-    This does not create a run and does not substitute placeholder fields.
-    """
-    _require_hfss_config(config_path)
-
-
-def _require_hfss_config(config_path: Path | None) -> None:
-    if config_path is None:
-        raise WorkflowError(refuse_fake("hfss mode requires a config file"))
-    try:
-        settings = load_settings(config_path)
-        adapter_path, _function_name = resolve_adapter(settings)
-    except HfssError as exc:
-        raise WorkflowError(refuse_fake(str(exc))) from exc
-    if not adapter_path.is_file():
-        raise WorkflowError(refuse_fake(f"hfss adapter file not found: {adapter_path}"))
 
 
 def _require_unique_widths(widths: list[float], path: Path) -> None:
@@ -717,11 +683,8 @@ def _build_manifest(
 
 
 def _config_path(run_dir: Path, manifest: Manifest) -> Path | None:
-    if manifest.mode != "hfss":
-        return None
-    if manifest.config_file == "":
-        return None
-    return run_dir / manifest.config_file
+    del run_dir, manifest
+    return None
 
 
 def _write_finished_job(
@@ -820,11 +783,17 @@ def _load_execution(value: object) -> Execution:
             "memory",
             "python_module",
             "venv",
-            "hfss_module",
             "hostname",
             "submit_python",
         )
     }
+    # Older FAKE manifests may store a blank hfss_module. It is not loaded.
+    legacy_module = raw.get("hfss_module", "")
+    if legacy_module is None:
+        legacy_module = ""
+    if not isinstance(legacy_module, str):
+        raise WorkflowError("execution.hfss_module must be a string")
+    loaded["hfss_module"] = ""
     return Execution(
         cluster=_execution_text(loaded["cluster"], "execution.cluster", required=True),
         scheduler=_execution_text(loaded["scheduler"], "execution.scheduler", required=True),
@@ -962,7 +931,9 @@ def _read_job(
     if status == "running":
         reasons.append(f"task {task_id} did not finish (status running)")
     if result_status == "FAKE" and manifest.mode != "fake":
-        reasons.append(f"task {task_id} is marked FAKE in hfss mode; fake fallback is not allowed")
+        reasons.append(
+            f"task {task_id} is marked FAKE outside fake mode; fake fallback is not allowed"
+        )
     if result_status == "ERROR":
         detail = f": {error}" if error else ""
         reasons.append(f"failed task {task_id} (slot {format_number(width)} mm){detail}")
