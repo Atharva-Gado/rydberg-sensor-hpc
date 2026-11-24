@@ -203,6 +203,7 @@ class AdaptiveSession:
                 raise RuntimeError(problem)
         self.paused = False
         self.pause_reason = ""
+        self.block_new_starts = False
         self.starter: Starter = self.gateway.starter
         self._lock = (execution_root / ".lock").open("a", encoding="utf-8")
         try:
@@ -264,8 +265,12 @@ class AdaptiveSession:
         self._retry_log_collection(controller)
         self._recover_journal()
         self._adopt(controller)
-        self._enqueue_reserved(controller)
         self._consume(controller)
+        limit = self._limit_problem(controller)
+        if limit is not None:
+            self._halt_for_limit(limit)
+            return
+        self._enqueue_reserved(controller)
         if not self.paused:
             self._refill(controller)
 
@@ -351,6 +356,69 @@ class AdaptiveSession:
         if source_problem is not None:
             return source_problem
         return self._baseline_problem(identity)
+
+    def _limit_problem(self, controller: SchedulerController) -> str | None:
+        """Stop new work at a stored wall or failure limit. Absent limits do nothing."""
+        if not isinstance(self.gateway, DockerGateway):
+            return None
+        try:
+            identity = load_execution_identity(self.execution_root)
+        except DockerPaused:
+            return None
+        wall = identity.get("max_wall_seconds")
+        if isinstance(wall, (int, float)) and not isinstance(wall, bool):
+            started = _state_started_at(self.execution_root)
+            if started is not None and time.time() - started >= float(wall):
+                if controller.active() or self.wants_dispatch():
+                    return "wall-clock limit reached; new evaluations were not started"
+        failed_limit = identity.get("max_failed_evaluations")
+        if isinstance(failed_limit, int) and not isinstance(failed_limit, bool):
+            count = unqualified_failure_count(self.campaign_root)
+            if count >= failed_limit and (controller.active() or self.wants_dispatch()):
+                return (
+                    f"{count} terminated unqualified evaluations reached "
+                    "max_failed_evaluations; new evaluations were not started"
+                )
+        return None
+
+    def _drop_unstarted(self, controller_state: Any) -> None:
+        raw_state = controller_state.state
+        if not isinstance(raw_state, dict):
+            return
+        state = cast(dict[str, Any], raw_state)
+        tasks = state.get("tasks")
+        if not isinstance(tasks, list):
+            return
+        kept: list[object] = []
+        for item in cast(list[object], tasks):
+            if not isinstance(item, dict):
+                kept.append(item)
+                continue
+            task = cast(dict[str, Any], item)
+            attempts = task.get("attempts")
+            if task.get("status") == "pending" and not attempts:
+                continue
+            kept.append(task)
+        state["tasks"] = kept
+
+    def _halt_for_limit(self, reason: str) -> None:
+        self.paused = True
+        self.pause_reason = reason
+        self.block_new_starts = True
+        controller_state = cast(Any, self.controller)
+        controller_state.stop = True
+        self._drop_unstarted(controller_state)
+        path = self.execution_root / "stop.json"
+        if path.exists():
+            return
+        _write(path, {
+            "failed_evaluations": unqualified_failure_count(self.campaign_root),
+            "max_failed_evaluations": _stored_limit(self.execution_root, "max_failed_evaluations"),
+            "max_wall_seconds": _stored_limit(self.execution_root, "max_wall_seconds"),
+            "reason": reason,
+            "started_at": _state_started_at(self.execution_root),
+            "stopped_at": time.time(),
+        })
 
     def _baseline_problem(self, identity: Mapping[str, Any]) -> str | None:
         recorded = identity.get("baseline_sha256")
@@ -654,6 +722,8 @@ def prepare_execution(
     *,
     data_origin: str,
     gateway: InjectedGateway | DockerGateway | None = None,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> AdaptiveSession:
     """Create the controller directory for a campaign that already exists."""
     if gateway is None and data_origin != "injected":
@@ -674,8 +744,19 @@ def prepare_execution(
         settings["execution_kind"] = gateway.execution_kind
         settings["image_id"] = gateway.image_id
         settings["memory"] = gateway.memory
+        if max_wall_seconds is not None:
+            settings["max_wall_seconds"] = max_wall_seconds
+        if max_failed_evaluations is not None:
+            settings["max_failed_evaluations"] = max_failed_evaluations
         docker_record, canonical = _freeze_docker_contract(
-            gateway, settings, viewed, baseline, campaign_root, data_origin
+            gateway,
+            settings,
+            viewed,
+            baseline,
+            campaign_root,
+            data_origin,
+            max_wall_seconds=max_wall_seconds,
+            max_failed_evaluations=max_failed_evaluations,
         )
     execution_root.mkdir(parents=True)
     (execution_root / "inputs").mkdir()
@@ -1278,6 +1359,8 @@ def _freeze_docker_contract(
     baseline: Mapping[str, object],
     campaign_root: Path,
     data_origin: str,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> tuple[dict[str, object], dict[str, object]]:
     manifest = _ensure_source(gateway)
     aggregate = aggregate_source_digest(manifest)
@@ -1312,6 +1395,10 @@ def _freeze_docker_contract(
         "threads": threads,
         "workers": _optional_int(settings.get("workers"), 1),
     }
+    if max_wall_seconds is not None:
+        record["max_wall_seconds"] = max_wall_seconds
+    if max_failed_evaluations is not None:
+        record["max_failed_evaluations"] = max_failed_evaluations
     return record, canonical
 
 
@@ -1475,6 +1562,8 @@ def open_evaluator_execution(
     runtime: Any,
     image_id: str,
     baseline: Mapping[str, object],
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> AdaptiveSession:
     """Create one evaluator campaign and bind it to the existing controller."""
     plan = plan_real_evaluator(document, image_id=image_id)
@@ -1523,6 +1612,8 @@ def open_evaluator_execution(
         baseline,
         data_origin=_execution_origin(runtime),
         gateway=gateway,
+        max_wall_seconds=max_wall_seconds,
+        max_failed_evaluations=max_failed_evaluations,
     )
 
 
@@ -1675,6 +1766,55 @@ def _timestamps(attempt: Mapping[str, Any]) -> dict[str, object]:
     if isinstance(started, (int, float)) and isinstance(completed, (int, float)):
         return {"clock": "wall_utc", "completed": float(completed), "started": float(started)}
     return {"clock": "unknown", "completed": None, "started": None}
+
+
+def unqualified_failure_count(campaign_root: Path) -> int:
+    """Count told failure or ineligible results. Logs and unknown daemons are not scores."""
+    from adaptive.state import read_events
+
+    if not (campaign_root / "events.jsonl").is_file():
+        return 0
+    seen: set[str] = set()
+    count = 0
+    for event in read_events(campaign_root):
+        if event.get("type") != "result":
+            continue
+        payload = event.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        body = cast(dict[str, object], payload)
+        request_id = body.get("request_id")
+        if body.get("kind") not in {"failure", "ineligible"} or not isinstance(request_id, str):
+            continue
+        if request_id in seen:
+            continue
+        seen.add(request_id)
+        count += 1
+    return count
+
+
+def _state_started_at(execution_root: Path) -> float | None:
+    path = execution_root / "state.json"
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    started = cast(dict[str, object], raw).get("started_at")
+    if isinstance(started, bool) or not isinstance(started, (int, float)):
+        return None
+    return float(started)
+
+
+def _stored_limit(execution_root: Path, key: str) -> object:
+    try:
+        identity = load_execution_identity(execution_root)
+    except DockerPaused:
+        return None
+    return identity.get(key)
 
 
 def _optional_int(value: object, default: int) -> int:

@@ -24,7 +24,7 @@ python3 -m venv .venv
 .venv/bin/python scripts/adaptive_search.py demo
 ```
 
-`demo` is a short Branin preset. It is not the five-seed suite and it does not run openEMS. The full comparison and the meaning of its times are in [docs/ADAPTIVE_SEARCH.md](docs/ADAPTIVE_SEARCH.md). A compact table of the already verified five-seed run is in [results/README.md](results/README.md). The scheduler and the adaptive closed loop are in [docs/INTEGRATION.md](docs/INTEGRATION.md).
+`demo` is a short Branin preset. It is not the five-seed suite and it does not run openEMS. The full comparison and the meaning of its times are in [docs/ADAPTIVE_SEARCH.md](docs/ADAPTIVE_SEARCH.md). A compact table of the already verified five-seed run is in [results/README.md](results/README.md). The scheduler and the adaptive closed loop are in [docs/INTEGRATION.md](docs/INTEGRATION.md). The bounded Mac openEMS trial is in [docs/REAL_ADAPTIVE_TRIAL.md](docs/REAL_ADAPTIVE_TRIAL.md). That trial is a provisional local exploration, not a team-validated design.
 
 ## Layout
 

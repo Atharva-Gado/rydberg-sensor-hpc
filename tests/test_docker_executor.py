@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from collections.abc import Mapping
 from pathlib import Path
@@ -33,6 +35,8 @@ from adaptive.scheduler_loop import (
 from adaptive.state import create_campaign, open_campaign, status
 
 ROOT = Path(__file__).resolve().parents[1]
+TRIAL_CONFIG = ROOT / "configs" / "adaptive" / "mac_real_trial.json"
+TRIAL_DRAFT = ROOT / "configs" / "adaptive" / "mac_preliminary_draft.json"
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -1895,6 +1899,154 @@ class FormalRouteTests(unittest.TestCase):
                 json.loads((active / "out" / "execution" / "identity.json").read_text()),
             )
             self.assertEqual(stored["data_origin"], "INJECTED_SOFTWARE_TEST")
+
+
+class RealTrialLimitTests(unittest.TestCase):
+    def test_dry_run_shows_the_bounded_preliminary_trial(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            calls: list[int] = []
+            previous = Path.cwd()
+            os.chdir(ROOT)
+            try:
+                code, stdout, stderr = _invoke([
+                    "integration-run", "--backend", "docker", "--dry-run",
+                    "--config", str(TRIAL_CONFIG), "--out", str(out),
+                    "--max-wall-seconds", "28800",
+                    "--max-failed-evaluations", "2",
+                ], lambda: calls.append(1))
+            finally:
+                os.chdir(previous)
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(calls, [])
+            self.assertFalse(out.exists())
+            plan = cast(dict[str, object], json.loads(stdout))
+            trial = cast(dict[str, object], plan["trial"])
+            self.assertEqual(plan["max_wall_seconds"], 28800)
+            self.assertEqual(plan["max_failed_evaluations"], 2)
+            self.assertEqual(trial["data_class"], "OPENEMS_PRELIMINARY")
+            self.assertFalse(trial["physically_validated"])
+            self.assertEqual(trial["budget"], 6)
+            self.assertEqual(trial["warmup_count"], 4)
+            self.assertEqual(trial["warmup_widths_mm"], [2.1, 2.2, 2.0, 2.05])
+            frozen = cast(dict[str, object], trial["frozen_input"])
+            numerics = cast(dict[str, object], frozen["numerics"])
+            self.assertEqual(numerics["max_timesteps"], 60000)
+            variables = cast(list[object], trial["variables"])
+            self.assertEqual(len(variables), 1)
+            draft = json.loads(TRIAL_DRAFT.read_text(encoding="utf-8"))
+            self.assertFalse(draft["approved"])
+            self.assertFalse(draft["allow_preliminary_optimization"])
+            self.assertFalse(draft["search_started"])
+
+    def test_wall_and_failure_limits_stop_new_work_and_resume_keeps_them(self) -> None:
+        from adaptive.scheduler_loop import PINNED_OPENEMS_IMAGE, open_evaluator_execution
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            immediate = _ExitRuntime()
+            code, _stdout, stderr = _invoke([
+                "integration-run", "--backend", "docker",
+                "--config", str(_prepare(root / "wall")),
+                "--out", str(root / "wall" / "out"),
+                "--max-wall-seconds", "0",
+            ], lambda: immediate)
+            self.assertEqual(code, 2, stderr)
+            self.assertIn("wall-clock limit", stderr)
+            self.assertEqual(immediate.created, [])
+            identity = json.loads(
+                (root / "wall" / "out" / "execution" / "identity.json").read_text()
+            )
+            self.assertEqual(identity["max_wall_seconds"], 0)
+
+            failed = _ExitRuntime(exit_code=1, write_result=False)
+            code, _stdout, stderr = _invoke([
+                "integration-run", "--backend", "docker",
+                "--config", str(_prepare(root / "failed", budget=6)),
+                "--out", str(root / "failed" / "out"),
+                "--max-failed-evaluations", "2",
+            ], lambda: failed)
+            self.assertEqual(code, 2, stderr)
+            self.assertIn("max_failed_evaluations", stderr)
+            self.assertEqual(failed.created, ["c1", "c2"])
+
+            waiting = _ExitRuntime(
+                log_error=subprocess.TimeoutExpired(["docker", "logs", "c1"], 20),
+            )
+            code, _stdout, stderr = _invoke([
+                "integration-run", "--backend", "docker",
+                "--config", str(_prepare(root / "logs", budget=2)),
+                "--out", str(root / "logs" / "out"),
+                "--max-failed-evaluations", "1",
+            ], lambda: waiting)
+            self.assertNotIn("max_failed_evaluations", stderr)
+            self.assertEqual(waiting.created, ["c1"])
+            self.assertNotEqual(code, 2)
+            from adaptive.scheduler_loop import unqualified_failure_count
+
+            self.assertEqual(
+                unqualified_failure_count(root / "logs" / "out" / "campaign"),
+                0,
+            )
+
+            active = root / "resume"
+            holding = FakeRuntime()
+            document = cast(
+                dict[str, object],
+                json.loads(_prepare(active).read_text(encoding="utf-8")),
+            )
+            baseline = cast(
+                dict[str, object],
+                json.loads((active / "baseline.json").read_text(encoding="utf-8")),
+            )
+            session = open_evaluator_execution(
+                active / "out",
+                document,
+                runtime=holding,
+                image_id=PINNED_OPENEMS_IMAGE,
+                baseline=baseline,
+                max_wall_seconds=50,
+                max_failed_evaluations=2,
+            )
+            session.controller.dispatch_once(session)
+            session.close()
+            identity_path = active / "out" / "execution" / "identity.json"
+            before = identity_path.read_bytes()
+            state_path = active / "out" / "execution" / "state.json"
+            state = cast(dict[str, object], json.loads(state_path.read_text(encoding="utf-8")))
+            state["started_at"] = time.time() - 100
+            state_path.write_text(json.dumps(state), encoding="utf-8")
+            stored_start = state["started_at"]
+            calls: list[int] = []
+            refused, _, stderr = _invoke([
+                "integration-resume", "--backend", "docker",
+                "--campaign", str(active / "out" / "campaign"),
+                "--execution", str(active / "out" / "execution"),
+                "--max-wall-seconds", "28800",
+            ], lambda: calls.append(1))
+            self.assertEqual(refused, 2, stderr)
+            self.assertIn("cannot change", stderr)
+            self.assertEqual(calls, [])
+            self.assertEqual(identity_path.read_bytes(), before)
+            self.assertEqual(holding.created, ["c1"])
+
+            code, _, stderr = _invoke([
+                "integration-resume", "--backend", "docker",
+                "--campaign", str(active / "out" / "campaign"),
+                "--execution", str(active / "out" / "execution"),
+            ], lambda: holding)
+            self.assertEqual(code, 2, stderr)
+            self.assertIn("wall-clock limit", stderr)
+            self.assertEqual(holding.created, ["c1"])
+            self.assertEqual(holding.stopped, ["c1"])
+            resumed = cast(
+                dict[str, object],
+                json.loads(state_path.read_text(encoding="utf-8")),
+            )
+            self.assertEqual(resumed["started_at"], stored_start)
+            self.assertEqual(identity_path.read_bytes(), before)
+
+
 
 
 if __name__ == "__main__":

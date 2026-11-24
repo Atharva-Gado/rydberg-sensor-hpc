@@ -99,6 +99,8 @@ def main(argv: list[str] | None = None) -> int:
     integration_run.add_argument("--config", type=Path, required=True)
     integration_run.add_argument("--out", type=Path, required=True)
     integration_run.add_argument("--dry-run", action="store_true")
+    integration_run.add_argument("--max-wall-seconds", type=float)
+    integration_run.add_argument("--max-failed-evaluations", type=int)
     integration_resume = subparsers.add_parser(
         "integration-resume",
         help="resume one execution until it is idle, paused, or cancelled",
@@ -106,6 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     integration_resume.add_argument("--backend", choices=("docker",), required=True)
     integration_resume.add_argument("--campaign", type=Path, required=True)
     integration_resume.add_argument("--execution", type=Path, required=True)
+    integration_resume.add_argument("--max-wall-seconds", type=float)
+    integration_resume.add_argument("--max-failed-evaluations", type=int)
     integration_cancel = subparsers.add_parser(
         "integration-cancel",
         help="cancel containers that belong to one fixture execution",
@@ -119,6 +123,31 @@ def main(argv: list[str] | None = None) -> int:
     )
     integration_status.add_argument("--campaign", type=Path, required=True)
     integration_status.add_argument("--execution", type=Path, required=True)
+    integration_report = subparsers.add_parser(
+        "integration-report",
+        help="write a read-only PRELIMINARY report for one real trial",
+    )
+    integration_report.add_argument("--campaign", type=Path, required=True)
+    integration_report.add_argument("--execution", type=Path, required=True)
+    integration_report.add_argument("--out", type=Path, required=True)
+    measured = subparsers.add_parser(
+        "measured-dataset",
+        help="merge accepted openEMS runs into one nine-point measured table",
+    )
+    measured.add_argument("--runs", type=Path, nargs="+", required=True)
+    measured.add_argument("--out", type=Path, required=True)
+    replay = subparsers.add_parser(
+        "replay-benchmark",
+        help="replay three policies on the measured table without a solver",
+    )
+    replay.add_argument("--dataset", type=Path, required=True)
+    replay.add_argument("--out", type=Path, required=True)
+    replay_report = subparsers.add_parser(
+        "replay-report",
+        help="write the offline measured-grid comparison report",
+    )
+    replay_report.add_argument("study", type=Path)
+    replay_report.add_argument("--out", type=Path, required=True)
     smoke = subparsers.add_parser(
         "integration-smoke",
         help="one real baseline evaluation; it stops when the solver is unavailable",
@@ -162,13 +191,32 @@ def _dispatch(args: argparse.Namespace) -> int:
         if args.command == "integration-demo":
             return _integration_demo(args.out, args.backend)
         if args.command == "integration-run":
-            return _integration_run(args.config, args.out, args.dry_run)
+            return _integration_run(
+                args.config,
+                args.out,
+                args.dry_run,
+                max_wall_seconds=args.max_wall_seconds,
+                max_failed_evaluations=args.max_failed_evaluations,
+            )
         if args.command == "integration-resume":
-            return _integration_resume(args.campaign, args.execution)
+            return _integration_resume(
+                args.campaign,
+                args.execution,
+                max_wall_seconds=args.max_wall_seconds,
+                max_failed_evaluations=args.max_failed_evaluations,
+            )
         if args.command == "integration-cancel":
             return _integration_cancel(args.campaign, args.execution)
         if args.command == "integration-status":
             return _integration_status(args.campaign, args.execution)
+        if args.command == "integration-report":
+            return _integration_report(args.campaign, args.execution, args.out)
+        if args.command == "measured-dataset":
+            return _measured_dataset(args.runs, args.out)
+        if args.command == "replay-benchmark":
+            return _replay_benchmark(args.dataset, args.out)
+        if args.command == "replay-report":
+            return _replay_report(args.study, args.out)
         if args.command == "integration-smoke":
             return _integration_smoke(args.baseline, args.output, args.execution_mode)
         if args.command == "openems-execute":
@@ -256,12 +304,18 @@ def _integration_run(
     out: Path,
     dry_run: bool,
     runtime: Any | None = None,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> int:
     raw = json.loads(config.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         print("config is not an object", file=sys.stderr)
         return 2
     document = cast(dict[str, object], raw)
+    limit_problem = _limit_arguments(max_wall_seconds, max_failed_evaluations)
+    if limit_problem is not None:
+        print(limit_problem, file=sys.stderr)
+        return 2
     from adaptive.scheduler_loop import (
         PINNED_OPENEMS_IMAGE,
         open_evaluator_execution,
@@ -276,7 +330,13 @@ def _integration_run(
             print("output exists; nothing was written or started", file=sys.stderr)
         return 2
     if dry_run:
-        print(json.dumps(plan, indent=2, sort_keys=True))
+        from adaptive.trial_report import preview_trial
+
+        shown = dict(plan)
+        shown["max_failed_evaluations"] = max_failed_evaluations
+        shown["max_wall_seconds"] = max_wall_seconds
+        shown["trial"] = preview_trial(document)
+        print(json.dumps(shown, indent=2, sort_keys=True))
         if out.exists():
             print("output exists; nothing was written or started", file=sys.stderr)
             return 2
@@ -304,7 +364,13 @@ def _integration_run(
         print("output exists; nothing was written or started", file=sys.stderr)
         return 2
     session = open_evaluator_execution(
-        out, document, runtime=runtime, image_id=PINNED_OPENEMS_IMAGE, baseline=baseline
+        out,
+        document,
+        runtime=runtime,
+        image_id=PINNED_OPENEMS_IMAGE,
+        baseline=baseline,
+        max_wall_seconds=max_wall_seconds,
+        max_failed_evaluations=max_failed_evaluations,
     )
     return _drive(session)
 
@@ -418,7 +484,15 @@ def _drive(session: Any) -> int:
     paused = False
     reason = ""
     try:
-        code = int(session.controller.run(session))
+        try:
+            code = int(session.controller.run(session))
+        except IndexError:
+            if not session.paused:
+                raise
+            code = 2
+            results = execution / "results.csv"
+            if not results.exists():
+                results.write_text("case_id,status\n", encoding="utf-8")
         paused = bool(session.paused)
         reason = str(session.pause_reason)
     finally:
@@ -440,6 +514,86 @@ def _recorded_flag(execution: Path) -> bool:
 
     flag = recorded_execution_status(execution).get("solver_ran")
     return flag is True
+
+
+def _measured_dataset(runs: list[Path], out: Path) -> int:
+    from adaptive.measured_study import build_measured_dataset
+
+    try:
+        build_measured_dataset(runs, out, repo_root=Path.cwd())
+    except FileExistsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+def _replay_benchmark(dataset: Path, out: Path) -> int:
+    from adaptive.measured_study import replay_measured_benchmark
+
+    try:
+        replay_measured_benchmark(dataset, out)
+    except FileExistsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+def _replay_report(study: Path, out: Path) -> int:
+    from adaptive.measured_study import write_replay_report
+
+    try:
+        write_replay_report(study, out)
+    except FileExistsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+def _integration_report(campaign: Path, execution: Path, out: Path) -> int:
+    from adaptive.trial_report import write_trial_report
+
+    try:
+        write_trial_report(campaign, execution, out)
+    except FileExistsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+def _limit_arguments(wall: float | None, failed: int | None) -> str | None:
+    invalid_wall = wall is not None and (
+        isinstance(wall, bool) or wall < 0 or wall != wall or wall == float("inf")
+    )
+    if invalid_wall:
+        return "max-wall-seconds must be a finite number of seconds >= 0"
+    if failed is not None and (isinstance(failed, bool) or failed < 1):
+        return "max-failed-evaluations must be an integer >= 1"
+    return None
+
+
+def _resume_limit_problem(
+    execution: Path,
+    wall: float | None,
+    failed: int | None,
+) -> str | None:
+    if wall is None and failed is None:
+        return None
+    identity = _identity_document(execution)
+    if wall is not None:
+        stored = identity.get("max_wall_seconds")
+        if (
+            isinstance(stored, bool)
+            or not isinstance(stored, (int, float))
+            or float(stored) != float(wall)
+        ):
+            return "resume cannot change the stored max_wall_seconds"
+    if failed is not None and identity.get("max_failed_evaluations") != failed:
+        return "resume cannot change the stored max_failed_evaluations"
+    return None
 
 
 def _mode_problem(
@@ -609,9 +763,15 @@ def _integration_resume(
     campaign: Path,
     execution: Path,
     runtime: Any | None = None,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> int:
     from adaptive.scheduler_loop import reopen_execution
 
+    refusal = _resume_limit_problem(execution, max_wall_seconds, max_failed_evaluations)
+    if refusal is not None:
+        print(refusal, file=sys.stderr)
+        return 2
     if runtime is None:
         runtime = _docker_runtime()
         if runtime is None:

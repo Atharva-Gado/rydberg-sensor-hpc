@@ -24,6 +24,9 @@ slurm/logs/*.out
 # The unanchored runs/ rule also covers scheduler outputs nested under other directories.
 /runs/
 runs/
+
+# Local preliminary trial figures. Tracked benchmark reports under report/ stay in git.
+report/adaptive-trial/
 /analysis/
 /audit/
 
