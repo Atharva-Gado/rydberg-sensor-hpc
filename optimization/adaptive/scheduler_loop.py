@@ -225,6 +225,8 @@ class AdaptiveSession:
             return "unknown"
 
     def cancel_running(self) -> str:
+        self.block_new_starts = True
+        self.settle_cancelled()
         active = self.controller.active()
         if not active:
             self.cancel_settlement = "no-active-work"
@@ -236,14 +238,61 @@ class AdaptiveSession:
                 outcomes.append("unknown")
                 continue
             outcomes.append(self.gateway.cancel(task, cast(Mapping[str, Any], attempts[-1])))
+        self.settle_cancelled()
         if all(item == "cancelled" for item in outcomes):
             self.cancel_settlement = "confirmed"
             return "confirmed"
         self.cancel_settlement = "unconfirmed"
         return "unconfirmed"
 
+    def settle_cancelled(self) -> None:
+        """Deliver only persisted, confirmed cancellations; never ask, retry or start."""
+        for task in _tasks(self.controller):
+            attempts = task.get("attempts")
+            if not isinstance(attempts, list) or not attempts:
+                continue
+            latest = cast(dict[str, Any], attempts[-1])
+            directory = Path(str(latest["directory"]))
+            terminal_path = directory / "daemon_terminal.json"
+            attempt_path = directory / "attempt.json"
+            if not terminal_path.is_file() or not attempt_path.is_file():
+                continue
+            try:
+                terminal = json.loads(terminal_path.read_text(encoding="utf-8"))
+                attempt = json.loads(attempt_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(terminal, dict) or not isinstance(attempt, dict):
+                continue
+            terminal = cast(dict[str, Any], terminal)
+            attempt = cast(dict[str, Any], attempt)
+            if terminal.get("status") != "cancelled":
+                continue
+            identity = load_execution_identity(self.execution_root)
+            if (terminal.get("execution_id") != identity.get("execution_id")
+                    or terminal.get("request_id") != task["id"]
+                    or terminal.get("attempt") != directory.name
+                    or not terminal.get("container_id")
+                    or terminal.get("container_id") != latest.get("container_id")
+                    or terminal.get("container_id") != attempt.get("container_id")
+                    or type(terminal.get("container_exit")) is not int
+                    or terminal.get("container_exit") != attempt.get("container_exit")
+                    or terminal.get("log_status") != "collected"
+                    or attempt.get("log_status") != "collected"
+                    or attempt.get("status") != "cancelled"
+                    or attempt.get("cleanup_complete") is not True):
+                continue
+            self.block_new_starts = True
+            latest.update(attempt)
+            task["status"] = "cancelled"
+            record = _record_for_task(self.ledger, str(task["id"]))
+            if record is not None and record["phase"] != "told":
+                self._deliver(task, record)
+        self.controller.save()
+        self._save_ledger()
+
     def wants_dispatch(self) -> bool:
-        if self.paused:
+        if self.paused or self.block_new_starts:
             return False
         viewed = status(open_campaign(self.campaign_root))
         if viewed["state"] in {"paused", "complete", "search_space_exhausted"}:
@@ -262,6 +311,7 @@ class AdaptiveSession:
             self.pause_reason = problem
             self._isolate_untold(problem)
             return
+        self.settle_cancelled()
         self._retry_log_collection(controller)
         self._recover_journal()
         self._adopt(controller)
@@ -600,6 +650,9 @@ class AdaptiveSession:
             record = _record_for_task(self.ledger, str(task["id"]))
             if record is None or record["phase"] == "told":
                 continue
+            if (task["status"] == "cancelled"
+                    and task["attempts"][-1].get("backend") == "docker"):
+                continue  # settle_cancelled requires daemon/log/cleanup evidence.
             self._deliver(task, record)
             if self.paused:
                 break
@@ -632,6 +685,7 @@ class AdaptiveSession:
             return
         if (
             parsed["kind"] != "success"
+            and latest.get("status") != "cancelled"
             and code not in {"input_mismatch", "fidelity_mismatch", "objective_mismatch"}
             and self._retry(task, record)
         ):

@@ -132,10 +132,16 @@ def main(argv: list[str] | None = None) -> int:
     integration_report.add_argument("--out", type=Path, required=True)
     measured = subparsers.add_parser(
         "measured-dataset",
-        help="merge accepted openEMS runs into one nine-point measured table",
+        help="merge accepted openEMS runs into one measured reference table",
     )
     measured.add_argument("--runs", type=Path, nargs="+", required=True)
     measured.add_argument("--out", type=Path, required=True)
+    measured.add_argument(
+        "--schema",
+        choices=("width_1d", "width_gap_2d"),
+        default="width_1d",
+        help="width_1d keeps the nine-point table; width_gap_2d builds the fifteen-point table",
+    )
     replay = subparsers.add_parser(
         "replay-benchmark",
         help="replay three policies on the measured table without a solver",
@@ -212,7 +218,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         if args.command == "integration-report":
             return _integration_report(args.campaign, args.execution, args.out)
         if args.command == "measured-dataset":
-            return _measured_dataset(args.runs, args.out)
+            return _measured_dataset(args.runs, args.out, schema=args.schema)
         if args.command == "replay-benchmark":
             return _replay_benchmark(args.dataset, args.out)
         if args.command == "replay-report":
@@ -516,11 +522,11 @@ def _recorded_flag(execution: Path) -> bool:
     return flag is True
 
 
-def _measured_dataset(runs: list[Path], out: Path) -> int:
+def _measured_dataset(runs: list[Path], out: Path, schema: str = "width_1d") -> int:
     from adaptive.measured_study import build_measured_dataset
 
     try:
-        build_measured_dataset(runs, out, repo_root=Path.cwd())
+        build_measured_dataset(runs, out, repo_root=Path.cwd(), schema=schema)
     except FileExistsError as exc:
         print(str(exc), file=sys.stderr)
         return 2

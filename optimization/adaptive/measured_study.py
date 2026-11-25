@@ -1,8 +1,9 @@
-"""Nine-point measured table and offline policy replay.
+"""Measured finite tables and offline policy replay.
 
-The dataset is a finite numerical reference table. It is not physical ground
-truth. Replay reveals one measured score after each ask and does not start a
-solver.
+The one-dimensional nine-point schema stays the default. The two-dimensional
+fifteen-point schema uses the same ask/tell path. The table is a finite
+numerical reference. It is not physical ground truth. Replay reveals one
+measured score after each ask and does not start a solver.
 """
 
 from __future__ import annotations
@@ -15,16 +16,27 @@ from pathlib import Path
 from statistics import median, quantiles
 from typing import Any, cast
 
-from adaptive.errors import CampaignError
-from adaptive.evaluator_bridge import artifact_problem
+from adaptive.docker_gateway import aggregate_source_digest, execution_labels, source_manifest
+from adaptive.errors import CampaignError, ModelFitError
+from adaptive.evaluator_bridge import artifact_problem, freeze_input, parse_evaluator_result
 from adaptive.serialize import dumps, read_json, sha256_file, sha256_json, write_json
 from adaptive.state import ask, create_campaign, read_events, tell
 
+SCHEMA_WIDTH_1D = "width_1d"
+SCHEMA_WIDTH_GAP_2D = "width_gap_2d"
 GRID_LOWER = 2.0
 GRID_STEP = 0.025
 GRID_COUNT = 9
+WIDTH_2D_LOWER = 2.0
+WIDTH_2D_STEP = 0.1
+WIDTH_2D_COUNT = 5
+GAP_2D_LOWER = 0.5
+GAP_2D_STEP = 0.125
+GAP_2D_COUNT = 3
+GRID_2D_COUNT = WIDTH_2D_COUNT * GAP_2D_COUNT
 REPLAY_ORIGIN = "OFFLINE_REPLAY_FROM_OPENEMS_PRELIMINARY"
 REPLAY_SEEDS = (0, 1, 2, 3, 4)
+REPLAY_SEEDS_2D = tuple(range(20))
 REPLAY_POLICIES = ("bo_async", "sobol_fixed", "random_fixed")
 REPLAY_BUDGET = 6
 REPLAY_WARMUP = 4
@@ -46,6 +58,22 @@ HISTORICAL_SEED0_ACQUISITIONS = (
     None,
     -3.879198435548372,
     -43.87667497221489,
+)
+HISTORICAL_SEED0_PAIRS_2D = (
+    (2.2, 0.625),
+    (2.2, 0.5),
+    (2.4, 0.75),
+    (2.0, 0.625),
+    (2.4, 0.5),
+    (2.1, 0.75),
+)
+HISTORICAL_SEED0_ACQUISITIONS_2D = (
+    None,
+    None,
+    None,
+    None,
+    -2.4288235526192774,
+    -2.5767904378013955,
 )
 POLICY_LABELS = {
     "bo_async": "Bayesian optimization",
@@ -74,54 +102,153 @@ def canonical_width(index: int) -> float:
     return GRID_LOWER + index * GRID_STEP
 
 
+def width_index_2d(value: object) -> int:
+    return _axis_index(value, WIDTH_2D_LOWER, WIDTH_2D_STEP, WIDTH_2D_COUNT, "rail width")
+
+
+def gap_index_2d(value: object) -> int:
+    return _axis_index(value, GAP_2D_LOWER, GAP_2D_STEP, GAP_2D_COUNT, "slot gap")
+
+
+def canonical_width_2d(index: int) -> float:
+    return WIDTH_2D_LOWER + index * WIDTH_2D_STEP
+
+
+def canonical_gap_2d(index: int) -> float:
+    return GAP_2D_LOWER + index * GAP_2D_STEP
+
+
+def pair_key(width: object, gap: object) -> int:
+    """Map one width/gap pair onto the fixed fifteen-point table."""
+    return width_index_2d(width) * GAP_2D_COUNT + gap_index_2d(gap)
+
+
+def canonical_pair(key: int) -> tuple[float, float]:
+    if key < 0 or key >= GRID_2D_COUNT:
+        raise CampaignError(f"pair key {key} is outside the fifteen-point grid")
+    width = key // GAP_2D_COUNT
+    gap = key % GAP_2D_COUNT
+    return (canonical_width_2d(width), canonical_gap_2d(gap))
+
+
+def two_parameter_universe() -> set[tuple[float, float]]:
+    return {
+        (canonical_width_2d(width), canonical_gap_2d(gap))
+        for width in range(WIDTH_2D_COUNT)
+        for gap in range(GAP_2D_COUNT)
+    }
+
+
+def accepted_pairs_from_run(run_dir: Path) -> set[tuple[float, float]]:
+    """Read accepted width/gap pairs from one campaign journal."""
+    accepted = _accepted_journal(run_dir / "campaign", dimension=2)
+    return {(parameters[0], parameters[1]) for _value, _candidate, parameters in accepted.values()}
+
+
+def completion_targets(
+    pilot_run: Path,
+) -> dict[str, object]:
+    """Compute the nine missing pairs and the three fixed collection batches."""
+    universe = two_parameter_universe()
+    accepted = accepted_pairs_from_run(pilot_run)
+    missing = sorted(universe - accepted)
+    expected = {
+        (2.0, 0.5),
+        (2.1, 0.5),
+        (2.3, 0.5),
+        (2.1, 0.625),
+        (2.3, 0.625),
+        (2.4, 0.625),
+        (2.0, 0.75),
+        (2.2, 0.75),
+        (2.3, 0.75),
+    }
+    if set(missing) != expected:
+        raise CampaignError(
+            "completion difference set does not match the authorized nine pairs: "
+            f"{missing}"
+        )
+    batches = (
+        {
+            "gap_mm": 0.5,
+            "widths_mm": [2.0, 2.1, 2.3],
+            "config": "mac_two_parameter_completion_gap_0_5.json",
+        },
+        {
+            "gap_mm": 0.625,
+            "widths_mm": [2.1, 2.3, 2.4],
+            "config": "mac_two_parameter_completion_gap_0_625.json",
+        },
+        {
+            "gap_mm": 0.75,
+            "widths_mm": [2.0, 2.2, 2.3],
+            "config": "mac_two_parameter_completion_gap_0_75.json",
+        },
+    )
+    return {
+        "accepted_pairs": sorted(accepted),
+        "batches": list(batches),
+        "missing_pairs": missing,
+        "pilot_run": str(pilot_run),
+        "universe": sorted(universe),
+    }
+
+
 def build_measured_dataset(
     run_dirs: Sequence[Path],
     out_dir: Path,
     *,
     repo_root: Path,
+    schema: str = SCHEMA_WIDTH_1D,
 ) -> Path:
-    """Merge accepted real runs into one nine-point table. Sources stay unchanged."""
+    """Merge accepted real runs into one measured table. Sources stay unchanged."""
     if out_dir.exists():
         raise FileExistsError(f"{out_dir} already exists")
     if not run_dirs:
         raise CampaignError("measured dataset needs at least one run")
+    if schema not in {SCHEMA_WIDTH_1D, SCHEMA_WIDTH_GAP_2D}:
+        raise CampaignError(f"unknown measured schema {schema}")
     rows: list[dict[str, object]] = []
     fidelities: list[dict[str, object]] = []
     for run_dir in run_dirs:
-        found, fidelity = _run_rows(run_dir, repo_root)
+        found, fidelity = _run_rows(run_dir, repo_root, schema=schema)
         rows.extend(found)
         fidelities.append(fidelity)
     _require_same_fidelity(fidelities)
-    by_index: dict[int, dict[str, object]] = {}
-    for row in rows:
-        index = cast(int, row["grid_index"])
-        if index in by_index:
-            raise CampaignError(
-                f"duplicate rail width {row['width_mm']} from "
-                f"{by_index[index]['source_run']} and {row['source_run']}"
-            )
-        by_index[index] = row
-    missing = [canonical_width(index) for index in range(GRID_COUNT) if index not in by_index]
-    if missing:
-        raise CampaignError(f"measured grid is missing rail width {missing[0]}")
-    ordered = [by_index[index] for index in range(GRID_COUNT)]
-    body: dict[str, object] = {
-        "fidelity": fidelities[0],
-        "grid_mm": [canonical_width(index) for index in range(GRID_COUNT)],
-        "kind": "measured_reference_table",
-        "label": "OPENEMS_PRELIMINARY",
-        "observations": ordered,
-        "schema_version": 1,
-        "sources": [str(row["source_run"]) for row in ordered],
-        "statement": (
-            "Finite numerical-model measured reference table. "
-            "Not validated physical ground truth."
+    if schema == SCHEMA_WIDTH_1D:
+        ordered = _order_width_rows(rows)
+        body = _dataset_body(
+            schema=schema,
+            fidelity=fidelities[0],
+            ordered=ordered,
+            grid={"grid_mm": [canonical_width(index) for index in range(GRID_COUNT)]},
+            statement=(
+                "Finite numerical-model measured reference table. "
+                "Not validated physical ground truth."
+            ),
+        )
+        out_dir.mkdir(parents=True)
+        write_json(out_dir / "dataset.json", body)
+        _write_observations(out_dir / "observations.csv", ordered)
+        return out_dir
+    ordered = _order_pair_rows(rows)
+    body = _dataset_body(
+        schema=schema,
+        fidelity=fidelities[0],
+        ordered=ordered,
+        grid={
+            "gap_mm": [canonical_gap_2d(index) for index in range(GAP_2D_COUNT)],
+            "pairs_mm": [list(canonical_pair(key)) for key in range(GRID_2D_COUNT)],
+            "width_mm": [canonical_width_2d(index) for index in range(WIDTH_2D_COUNT)],
+        },
+        statement=(
+            "Preliminary finite numerical-model table, not physical ground truth. "
+            "Fifteen width/gap pairs from matched openEMS preliminary evaluations."
         ),
-    }
-    body["dataset_digest"] = sha256_json(body)
+    )
     out_dir.mkdir(parents=True)
     write_json(out_dir / "dataset.json", body)
-    _write_observations(out_dir / "observations.csv", ordered)
+    _write_observations_2d(out_dir / "observations.csv", ordered)
     return out_dir
 
 
@@ -135,29 +262,36 @@ def load_dataset(path: Path) -> dict[str, object]:
             body[key] = value
     if recorded != sha256_json(body):
         raise CampaignError("dataset digest does not match the measured table")
+    schema = document.get("schema", SCHEMA_WIDTH_1D)
     observations = document.get("observations")
     if isinstance(observations, list):
         observation_count = len(cast(list[object], observations))
     else:
         observation_count = 0
-    if observation_count != GRID_COUNT:
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        if observation_count != GRID_2D_COUNT:
+            raise CampaignError("dataset does not contain the fifteen-point grid")
+    elif observation_count != GRID_COUNT:
         raise CampaignError("dataset does not contain the nine-point grid")
     return document
 
 
 def replay_measured_benchmark(dataset_path: Path, out_dir: Path) -> Path:
-    """Replay three policies on five seeds. This function does not call a solver."""
+    """Replay three policies on the measured table. This does not call a solver."""
     if out_dir.exists():
         raise FileExistsError(f"{out_dir} already exists")
     dataset = load_dataset(dataset_path)
+    schema = str(dataset.get("schema", SCHEMA_WIDTH_1D))
     answers = _answer_table(dataset)
     fidelity = _object(dataset.get("fidelity"), "fidelity")
+    seeds = REPLAY_SEEDS_2D if schema == SCHEMA_WIDTH_GAP_2D else REPLAY_SEEDS
+    if schema == SCHEMA_WIDTH_GAP_2D and (not seeds or seeds[0] != 0):
+        raise CampaignError("seed 0 must be replayed first")
     out_dir.mkdir(parents=True)
     (out_dir / "campaigns").mkdir()
     write_json(out_dir / "dataset.json", dataset)
     campaigns: list[dict[str, object]] = []
-    coverage: dict[int, set[int]] = {}
-    for seed in REPLAY_SEEDS:
+    for seed in seeds:
         seed_rows: list[dict[str, object]] = []
         for policy in REPLAY_POLICIES:
             row = _replay_campaign(
@@ -166,39 +300,71 @@ def replay_measured_benchmark(dataset_path: Path, out_dir: Path) -> Path:
                 seed=seed,
                 answers=answers,
                 fidelity=fidelity,
+                schema=schema,
             )
             seed_rows.append(row)
             campaigns.append(row)
+            if schema == SCHEMA_WIDTH_GAP_2D and seed == 0 and policy == "bo_async":
+                scored = [_score_campaign(row, _dataset_maximum(dataset), schema=schema)]
+                _require_seed0_gate(scored, out_dir, campaigns, dataset)
         digests = {str(row["pool_digest"]) for row in seed_rows}
-        warmups = {str(row["warmup_widths_mm"]) for row in seed_rows}
+        if schema == SCHEMA_WIDTH_GAP_2D:
+            warmups = {str(row["warmup_parameters"]) for row in seed_rows}
+        else:
+            warmups = {str(row["warmup_widths_mm"]) for row in seed_rows}
         if len(digests) != 1 or len(warmups) != 1:
             raise CampaignError(f"seed {seed} does not share one pool and warmup")
-        raw_widths = cast(list[object], seed_rows[0]["pool_widths_mm"])
-        coverage[seed] = {grid_index(_finite(item, "pool width")) for item in raw_widths}
-    expected = set(range(GRID_COUNT))
-    if any(points != expected for points in coverage.values()):
-        raise CampaignError("a replay seed does not cover the same nine coordinates")
+        if schema == SCHEMA_WIDTH_GAP_2D:
+            raw_pairs = cast(list[object], seed_rows[0]["pool_pairs_mm"])
+            covered = {
+                pair_key(
+                    cast(list[object], item)[0],
+                    cast(list[object], item)[1],
+                )
+                for item in raw_pairs
+            }
+            if covered != set(range(GRID_2D_COUNT)):
+                raise CampaignError("a replay seed does not cover the same fifteen coordinates")
+        else:
+            raw_widths = cast(list[object], seed_rows[0]["pool_widths_mm"])
+            covered = {grid_index(_finite(item, "pool width")) for item in raw_widths}
+            if covered != set(range(GRID_COUNT)):
+                raise CampaignError("a replay seed does not cover the same nine coordinates")
+    complete = [row for row in campaigns if row.get("complete") is True]
+    logical = sum(len(cast(list[object], row["steps"])) for row in campaigns)
     traces = {
         "campaigns": campaigns,
+        "complete_campaigns": len(complete),
         "dataset_digest": dataset["dataset_digest"],
-        "logical_evaluations": len(campaigns) * REPLAY_BUDGET,
+        "incomplete_campaigns": len(campaigns) - len(complete),
+        "logical_evaluations": logical,
         "real_solver_calls": 0,
+        "schema": schema,
     }
     write_json(out_dir / "traces.json", traces)
+    note = (
+        "Twenty seeds reorder one measured fifteen-point table. "
+        "They are not independent physical repeats."
+        if schema == SCHEMA_WIDTH_GAP_2D
+        else (
+            "Five seeds reorder one measured table. "
+            "They are not independent physical repeats."
+        )
+    )
     write_json(out_dir / "manifest.json", {
         "budget": REPLAY_BUDGET,
         "campaigns": len(campaigns),
+        "complete_campaigns": len(complete),
         "concurrency": 1,
         "dataset_digest": dataset["dataset_digest"],
+        "incomplete_campaigns": len(campaigns) - len(complete),
         "label": REPLAY_ORIGIN,
-        "logical_evaluations": len(campaigns) * REPLAY_BUDGET,
-        "note": (
-            "Five seeds reorder one measured table. "
-            "They are not independent physical repeats."
-        ),
+        "logical_evaluations": logical,
+        "note": note,
         "policies": list(REPLAY_POLICIES),
         "real_solver_calls": 0,
-        "seeds": list(REPLAY_SEEDS),
+        "schema": schema,
+        "seeds": list(seeds),
         "solver_ran": False,
         "warmup": REPLAY_WARMUP,
     })
@@ -213,22 +379,52 @@ def write_replay_report(study_dir: Path, out_dir: Path) -> Path:
     traces = _object(read_json(study_dir / "traces.json"), "traces")
     if traces.get("dataset_digest") != dataset.get("dataset_digest"):
         raise CampaignError("replay traces are not bound to this dataset")
+    schema = str(dataset.get("schema", SCHEMA_WIDTH_1D))
     maximum = _dataset_maximum(dataset)
     campaigns = [
         _object(item, "campaign trace")
         for item in cast(list[object], traces.get("campaigns"))
     ]
-    scored = [_score_campaign(row, maximum) for row in campaigns]
+    scored = [_score_campaign(row, maximum, schema=schema) for row in campaigns]
+    complete = [row for row in scored if row.get("complete") is True]
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        _require_seed0_gate(scored, out_dir, campaigns, dataset)
     out_dir.mkdir(parents=True, exist_ok=True)
-    _write_summary(out_dir / "summary.csv", scored)
-    _write_per_seed(out_dir / "per_seed.csv", scored)
-    _write_comparison_plots(out_dir, scored)
-    seed0 = _seed0_status(scored)
+    _write_summary(out_dir / "summary.csv", complete, schema=schema)
+    _write_per_seed(out_dir / "per_seed.csv", scored, schema=schema)
+    _write_comparison_plots(out_dir, complete, schema=schema)
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        _write_grid_plot(out_dir / "measured-grid.png", dataset)
+    seed0 = _seed0_status(scored, schema=schema)
     (out_dir / "report.md").write_text(
-        _markdown(dataset, traces, scored, maximum, seed0),
+        _markdown(dataset, traces, scored, maximum, seed0, schema=schema),
         encoding="utf-8",
     )
     return out_dir
+
+
+def _require_seed0_gate(
+    scored: Sequence[Mapping[str, object]],
+    out_dir: Path,
+    campaigns: Sequence[Mapping[str, object]],
+    dataset: Mapping[str, object],
+) -> None:
+    seed0 = _seed0_status(scored, schema=SCHEMA_WIDTH_GAP_2D)
+    complete = any(
+        row.get("seed") == 0 and row.get("policy") == "bo_async" and row.get("complete") is True
+        for row in scored
+    )
+    if complete and seed0.get("matches_historical_trial") is True:
+        return
+    diagnostic = {
+        "status": "gate_failed" if complete else "incomplete",
+        "seed0": seed0,
+        "dataset_digest": dataset["dataset_digest"],
+        "campaigns": list(campaigns),
+        "real_solver_calls": 0,
+    }
+    write_json(out_dir / "gate_diagnostic.json", diagnostic)
+    raise CampaignError("seed 0 historical order/utility gate failed or incomplete")
 
 
 def best_path(values: Sequence[float]) -> list[float]:
@@ -250,6 +446,8 @@ def evaluations_to_threshold(path: Sequence[float], threshold: float) -> int | N
 def _run_rows(
     run_dir: Path,
     repo_root: Path,
+    *,
+    schema: str,
 ) -> tuple[list[dict[str, object]], dict[str, object]]:
     identity = _object(read_json(run_dir / "execution" / "identity.json"), "identity")
     if identity.get("data_origin") != "OPENEMS_PRELIMINARY":
@@ -257,8 +455,14 @@ def _run_rows(
             f"{run_dir} data_origin is not OPENEMS_PRELIMINARY"
         )
     config = _object(read_json(run_dir / "campaign" / "config.json"), "campaign config")
-    accepted = _accepted_journal(run_dir / "campaign")
+    dimension = 2 if schema == SCHEMA_WIDTH_GAP_2D else 1
+    accepted = _accepted_journal(run_dir / "campaign", dimension=dimension)
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        _verify_run_evidence(run_dir, identity, config)
     fidelity = _fidelity(identity, config)
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        for key in ("case_timeout", "reference_timeout", "silicon_timeout"):
+            fidelity[key] = identity[key]
     rows: list[dict[str, object]] = []
     for request_id, journal in accepted.items():
         evaluation = _accepted_evaluation(run_dir, request_id)
@@ -271,6 +475,7 @@ def _run_rows(
             journal,
             evaluation,
             result,
+            schema=schema,
         )
         fidelity.setdefault("input_signature", signature)
         fidelity.setdefault("solver_version", version)
@@ -292,6 +497,8 @@ def _measurement(
     journal: tuple[float, str, tuple[float, ...]],
     evaluation: Path,
     result: Mapping[str, object],
+    *,
+    schema: str,
 ) -> tuple[dict[str, object], str, str]:
     if result.get("status") != "completed_preliminary":
         raise CampaignError(f"{request_id} status is not completed_preliminary")
@@ -315,17 +522,46 @@ def _measurement(
         raise CampaignError(f"{request_id} {problem}")
     _require_cases(result, _as_int(identity.get("threads"), "threads"))
     observed = _object(result.get("input"), f"{request_id} input")
-    width = _finite(
-        _object(observed.get("geometry"), "geometry").get("rail_width_mm"),
-        "rail_width_mm",
-    )
-    index = grid_index(width)
-    if grid_index(journal[2][0]) != index:
-        raise CampaignError(f"{request_id} result width does not match the journal")
+    geometry = _object(observed.get("geometry"), "geometry")
+    width = _finite(geometry.get("rail_width_mm"), "rail_width_mm")
     duration = _finite(result.get("evaluation_wall_seconds"), "evaluation_wall_seconds")
     if duration <= 0:
         raise CampaignError(f"{request_id} duration is not positive")
     version = _solver_version(evaluation / "reference" / "solver.log")
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        _verify_measurement_evidence(run_dir, identity, request_id, evaluation, journal)
+        gap = _finite(geometry.get("slot_gap_mm"), "slot_gap_mm")
+        key = pair_key(width, gap)
+        journal_key = pair_key(journal[2][0], journal[2][1])
+        if key != journal_key:
+            raise CampaignError(f"{request_id} result coordinates do not match the journal")
+        sampling = result.get("sampling")
+        if not isinstance(sampling, dict):
+            raise CampaignError(f"{request_id} sampling ROI is missing")
+        row = {
+            "attempt": evaluation.parent.name,
+            "candidate_id": journal[1],
+            "duration_seconds": duration,
+            "ey_mean_enhancement": _optional_metric(metrics, "ey_mean_enhancement"),
+            "field_cv": _finite(metrics.get("field_cv"), "field_cv"),
+            "gap_mm": canonical_gap_2d(gap_index_2d(gap)),
+            "grid_key": key,
+            "input_sha256": sha256_file(evaluation / "input.json"),
+            "objective": value,
+            "peak_over_reference_mean": _optional_metric(metrics, "peak_over_reference_mean"),
+            "recorded_gap_mm": gap,
+            "recorded_width_mm": width,
+            "request_id": request_id,
+            "result_sha256": sha256_file(evaluation / "result.json"),
+            "sampling_roi": cast(dict[str, object], sampling),
+            "source_run": _relative(run_dir, repo_root),
+            "source_sha256": identity.get("source_sha256"),
+            "width_mm": canonical_width_2d(width_index_2d(width)),
+        }
+        return row, _input_signature(observed, pop=("rail_width_mm", "slot_gap_mm")), version
+    index = grid_index(width)
+    if grid_index(journal[2][0]) != index:
+        raise CampaignError(f"{request_id} result width does not match the journal")
     row = {
         "attempt": evaluation.parent.name,
         "candidate_id": journal[1],
@@ -341,11 +577,13 @@ def _measurement(
         "width_mm": canonical_width(index),
         "objective": value,
     }
-    return row, _input_signature(observed), version
+    return row, _input_signature(observed, pop=("rail_width_mm",)), version
 
 
 def _accepted_journal(
     campaign: Path,
+    *,
+    dimension: int,
 ) -> dict[str, tuple[float, str, tuple[float, ...]]]:
     requests: dict[str, dict[str, object]] = {}
     accepted: dict[str, tuple[float, str, tuple[float, ...]]] = {}
@@ -369,8 +607,10 @@ def _accepted_journal(
                 _finite(item, "parameter")
                 for item in cast(list[object], request.get("parameter_values"))
             )
-            if len(parameters) != 1:
-                raise CampaignError(f"{request_id} is not a one-dimensional width")
+            if len(parameters) != dimension:
+                if dimension == 1:
+                    raise CampaignError(f"{request_id} is not a one-dimensional width")
+                raise CampaignError(f"{request_id} is not a two-dimensional width/gap pair")
             accepted[request_id] = (value, str(request.get("candidate_id")), parameters)
     return accepted
 
@@ -388,6 +628,153 @@ def _accepted_evaluation(run_dir: Path, request_id: str) -> Path:
     if len(matches) != 1:
         raise CampaignError(f"{request_id} does not have one matching measured attempt")
     return matches[0]
+
+
+def _verify_run_evidence(
+    run_dir: Path,
+    identity: Mapping[str, object],
+    config: Mapping[str, object],
+) -> None:
+    """Validate each frozen execution before comparing fidelity across runs."""
+    execution = run_dir / "execution"
+    if (
+        identity.get("identity_version"),
+        identity.get("backend"),
+        identity.get("execution_kind"),
+    ) != (2, "docker", "evaluator"):
+        raise CampaignError("unsupported measured execution identity")
+    if sha256_json(dict(config)) != identity.get("config_digest"):
+        raise CampaignError("campaign config digest differs")
+    baseline = _object(read_json(execution / "baseline.json"), "frozen baseline")
+    if sha256_json(baseline) != identity.get("baseline_sha256"):
+        raise CampaignError("frozen baseline digest differs")
+    manifest = source_manifest(run_dir / "source", "evaluator")
+    if manifest != identity.get("source_manifest") or aggregate_source_digest(
+        manifest
+    ) != identity.get("source_sha256"):
+        raise CampaignError("frozen source manifest or aggregate differs")
+    settings = _object(
+        _object(read_json(execution / "state.json"), "state").get("settings"), "settings"
+    )
+    resources = _object(config.get("resources"), "resources")
+    for key, resource in (
+        ("threads", "threads_per_evaluation"),
+        ("cpu_budget", "cpu_budget"),
+        ("memory", "memory"),
+        ("workers", "workers"),
+        ("case_timeout", "case_timeout_seconds"),
+        ("reference_timeout", "reference_timeout_seconds"),
+        ("silicon_timeout", "silicon_timeout_seconds"),
+    ):
+        value = identity.get(key)
+        if value is None or value != settings.get(key) or value != resources.get(resource):
+            raise CampaignError(f"{key} differs between identity, settings and campaign")
+    if (
+        identity.get("cpus") != identity.get("threads")
+        or identity.get("omp_threads") != identity.get("threads")
+        or resources.get("timeout_seconds") != identity.get("case_timeout")
+        or _object(baseline.get("numerics"), "numerics").get("threads") != identity.get("threads")
+    ):
+        raise CampaignError("CPU/thread or timeout evidence differs")
+
+
+def _verify_measurement_evidence(
+    run_dir: Path,
+    identity: Mapping[str, object],
+    request_id: str,
+    evaluation: Path,
+    journal: tuple[float, str, tuple[float, ...]],
+) -> None:
+    directory = evaluation.parent
+    terminal = _object(read_json(directory / "daemon_terminal.json"), "daemon terminal")
+    dispatch = _object(read_json(directory / "dispatch.json"), "dispatch")
+    attempt = _object(read_json(directory / "attempt.json"), "attempt")
+    for key, expected in (
+        ("execution_id", identity.get("execution_id")),
+        ("request_id", request_id),
+        ("attempt", directory.name),
+    ):
+        if not expected or terminal.get(key) != expected or dispatch.get(key) != expected:
+            raise CampaignError(f"{request_id} daemon/dispatch {key} differs")
+    container = terminal.get("container_id")
+    if (
+        not isinstance(container, str)
+        or not container
+        or dispatch.get("container_id") != container
+        or attempt.get("container_id") != container
+    ):
+        raise CampaignError(f"{request_id} container identity differs")
+    for record in (terminal, attempt):
+        if (
+            record.get("status") != "completed"
+            or type(record.get("container_exit")) is not int
+            or record.get("container_exit") != 0
+            or record.get("log_status") != "collected"
+            or record.get("error")
+            or record.get("log_error")
+        ):
+            raise CampaignError(f"{request_id} daemon/attempt is not a normal logged exit 0")
+    bridge = _object(read_json(run_dir / "execution" / "bridge.json"), "bridge")
+    record = _object(_object(bridge.get("requests"), "requests").get(request_id), "reservation")
+    request = _object(record.get("request"), "request")
+    reserved = next(
+        (
+            _object(_object(event.get("payload"), "payload").get("request"), "request")
+            for event in read_events(run_dir / "campaign")
+            if event.get("type") == "reserved"
+            and _object(_object(event.get("payload"), "payload").get("request"), "request").get(
+                "request_id"
+            )
+            == request_id
+        ),
+        dict[str, object](),
+    )
+    if (
+        not request
+        or any(reserved.get(key) != value for key, value in request.items())
+        or request.get("candidate_id") != journal[1]
+        or tuple(cast(list[float], request.get("parameter_values"))) != journal[2]
+    ):
+        raise CampaignError(f"{request_id} bridge reservation differs from journal")
+    config = _object(read_json(run_dir / "campaign" / "config.json"), "config")
+    if request.get("resources") != config.get("resources"):
+        raise CampaignError(f"{request_id} dispatched resources differ")
+    state = _object(read_json(run_dir / "execution" / "state.json"), "state")
+    tasks = [_object(item, "task") for item in cast(list[object], state.get("tasks"))]
+    task = next((item for item in tasks if item.get("id") == request_id), dict[str, object]())
+    attempts = [_object(item, "attempt") for item in cast(list[object], task.get("attempts", []))]
+    recorded_attempt = next(
+        (item for item in attempts if Path(str(item.get("directory"))).name == directory.name),
+        dict[str, object](),
+    )
+    if task.get("status") != "completed" or any(
+        recorded_attempt.get(key) != attempt.get(key)
+        for key in ("container_id", "container_exit", "status", "log_status", "backend")
+    ):
+        raise CampaignError(f"{request_id} execution state differs from attempt")
+    frozen_path = run_dir / "execution" / "inputs" / f"{request_id}.json"
+    digest = record.get("input_sha256")
+    if not digest or sha256_file(frozen_path) != digest or dispatch.get("input_sha256") != digest:
+        raise CampaignError(f"{request_id} frozen input/dispatch digest differs")
+    labels = execution_labels(identity, request_id, directory.name, str(digest))
+    if (
+        dispatch.get("labels") != labels
+        or dispatch.get("campaign_id") != identity.get("campaign_id")
+        or dispatch.get("image_id") != identity.get("image_id")
+        or dispatch.get("started") is not True
+    ):
+        raise CampaignError(f"{request_id} dispatch identity differs")
+    baseline = _object(read_json(run_dir / "execution" / "baseline.json"), "baseline")
+    updates: dict[str, float] = dict(zip(("rail_width_mm", "slot_gap_mm"), journal[2], strict=True))
+    expected = freeze_input(baseline, updates, _as_int(identity.get("threads"), "threads"))
+    frozen = _object(read_json(frozen_path), "frozen input")
+    if frozen != expected or read_json(evaluation / "input.json") != frozen:
+        raise CampaignError(f"{request_id} evaluation/frozen input differs")
+    parsed = parse_evaluator_result(
+        evaluation / "result.json", frozen, _as_int(identity.get("threads"), "threads")
+    )
+    if parsed.get("kind") != "success":
+        raise CampaignError(f"{request_id} {parsed.get('reason')}")
 
 
 def _fidelity(identity: Mapping[str, object], config: Mapping[str, object]) -> dict[str, object]:
@@ -436,11 +823,13 @@ def _require_cases(result: Mapping[str, object], threads: int) -> None:
             raise CampaignError(f"{mode} threads differ")
 
 
-def _input_signature(document: Mapping[str, object]) -> str:
+def _input_signature(document: Mapping[str, object], *, pop: Sequence[str]) -> str:
     cloned = cast(dict[str, object], json_copy(document))
     geometry = cloned.get("geometry")
     if isinstance(geometry, dict):
-        cast(dict[str, object], geometry).pop("rail_width_mm", None)
+        body = cast(dict[str, object], geometry)
+        for name in pop:
+            body.pop(name, None)
     return sha256_json(cloned)
 
 
@@ -460,12 +849,25 @@ def _replay_campaign(
     seed: int,
     answers: Mapping[int, tuple[float, float]],
     fidelity: Mapping[str, object],
+    schema: str,
 ) -> dict[str, object]:
-    campaign = create_campaign(_replay_config(policy, seed, fidelity), campaign_dir)
+    campaign = create_campaign(
+        _replay_config(policy, seed, fidelity, schema=schema),
+        campaign_dir,
+    )
     revealed: list[int] = []
     steps: list[dict[str, object]] = []
+    pause_reason: str | None = None
     for step in range(1, REPLAY_BUDGET + 1):
-        request = ask(campaign, 1)[0]
+        try:
+            batch = ask(campaign, 1)
+        except ModelFitError as exc:
+            pause_reason = str(exc)
+            break
+        if not batch:
+            pause_reason = "ask returned no request"
+            break
+        request = batch[0]
         stored = _stored_request(campaign_dir, str(request["request_id"]))
         metadata = _object(stored.get("selection_metadata"), "selection metadata")
         seen = metadata.get("observations")
@@ -474,8 +876,20 @@ def _replay_campaign(
         if metadata.get("pending_ids") not in ([], ()):
             raise CampaignError("selector saw a pending candidate before its score was revealed")
         parameters = cast(list[object], request["parameter_values"])
-        width = _finite(parameters[0], "selected width")
-        index = grid_index(width)
+        if schema == SCHEMA_WIDTH_GAP_2D:
+            if len(parameters) != 2:
+                raise CampaignError("selector did not return a width/gap pair")
+            width = _finite(parameters[0], "selected width")
+            gap = _finite(parameters[1], "selected gap")
+            index = pair_key(width, gap)
+            label = {
+                "gap_mm": canonical_gap_2d(gap_index_2d(gap)),
+                "width_mm": canonical_width_2d(width_index_2d(width)),
+            }
+        else:
+            width = _finite(parameters[0], "selected width")
+            index = grid_index(width)
+            label = {"width_mm": canonical_width(index)}
         if index in revealed:
             raise CampaignError("selector repeated a revealed candidate")
         objective, duration = answers[index]
@@ -483,7 +897,7 @@ def _replay_campaign(
         if told.get("kind") != "accept":
             raise CampaignError("offline measured answer was not accepted")
         revealed.append(index)
-        steps.append({
+        step_row: dict[str, object] = {
             "acquisition": stored.get("acquisition"),
             "candidate_id": request["candidate_id"],
             "duration_seconds": duration,
@@ -491,10 +905,36 @@ def _replay_campaign(
             "objective": objective,
             "observations_before": seen,
             "selection_reason": stored.get("selection_reason"),
-            "width_mm": canonical_width(index),
-        })
+        }
+        step_row.update(label)
+        steps.append(step_row)
     pool = _object(read_json(campaign_dir / "pool.json"), "pool")
     provenance = _object(read_json(campaign_dir / "provenance.json"), "provenance")
+    complete = len(steps) == REPLAY_BUDGET and pause_reason is None
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        pairs: list[list[float]] = []
+        for item in cast(list[object], pool.get("candidates")):
+            values = cast(list[object], _object(item, "candidate").get("parameters"))
+            width = _finite(values[0], "pool width")
+            gap = _finite(values[1], "pool gap")
+            pairs.append(list(canonical_pair(pair_key(width, gap))))
+        warmup = [
+            {
+                "gap_mm": _finite(item.get("gap_mm"), "warmup gap"),
+                "width_mm": _finite(item.get("width_mm"), "warmup width"),
+            }
+            for item in steps[: min(REPLAY_WARMUP, len(steps))]
+        ]
+        return {
+            "complete": complete,
+            "pause_reason": pause_reason,
+            "policy": policy,
+            "pool_digest": provenance.get("table_digest"),
+            "pool_pairs_mm": pairs,
+            "seed": seed,
+            "steps": steps,
+            "warmup_parameters": warmup,
+        }
     widths = [
         canonical_width(grid_index(_finite(
             cast(list[object], _object(item, "candidate").get("parameters"))[0],
@@ -504,9 +944,11 @@ def _replay_campaign(
     ]
     warmup = [
         _finite(item.get("width_mm"), "warmup width")
-        for item in steps[:REPLAY_WARMUP]
+        for item in steps[: min(REPLAY_WARMUP, len(steps))]
     ]
     return {
+        "complete": complete,
+        "pause_reason": pause_reason,
         "policy": policy,
         "pool_digest": provenance.get("table_digest"),
         "pool_widths_mm": widths,
@@ -520,17 +962,33 @@ def _replay_config(
     policy: str,
     seed: int,
     fidelity: Mapping[str, object],
+    *,
+    schema: str,
 ) -> dict[str, object]:
     bo = _object(fidelity.get("bo"), "bo")
-    return {
-        "allow_preliminary_optimization": True,
-        "approved": True,
-        "bo": dict(bo),
-        "budget": REPLAY_BUDGET,
-        "campaign_id": f"offline-replay-{policy}-seed-{seed}",
-        "concurrency": 1,
-        "data_class": "OPENEMS_PRELIMINARY",
-        "domain": {
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        domain = {
+            "approved": True,
+            "variables": [
+                {
+                    "lower": WIDTH_2D_LOWER,
+                    "name": "rail_width_mm",
+                    "step": WIDTH_2D_STEP,
+                    "unit": "mm",
+                    "upper": WIDTH_2D_LOWER + (WIDTH_2D_COUNT - 1) * WIDTH_2D_STEP,
+                },
+                {
+                    "lower": GAP_2D_LOWER,
+                    "name": "slot_gap_mm",
+                    "step": GAP_2D_STEP,
+                    "unit": "mm",
+                    "upper": GAP_2D_LOWER + (GAP_2D_COUNT - 1) * GAP_2D_STEP,
+                },
+            ],
+        }
+        pool_size = GRID_2D_COUNT
+    else:
+        domain = {
             "approved": True,
             "variables": [{
                 "lower": GRID_LOWER,
@@ -539,7 +997,17 @@ def _replay_config(
                 "unit": "mm",
                 "upper": GRID_LOWER + (GRID_COUNT - 1) * GRID_STEP,
             }],
-        },
+        }
+        pool_size = GRID_COUNT
+    return {
+        "allow_preliminary_optimization": True,
+        "approved": True,
+        "bo": dict(bo),
+        "budget": REPLAY_BUDGET,
+        "campaign_id": f"offline-replay-{policy}-seed-{seed}",
+        "concurrency": 1,
+        "data_class": "OPENEMS_PRELIMINARY",
+        "domain": domain,
         "environment_profile": {"real_execution_enabled": False},
         "evaluator": "manual",
         "notes": (
@@ -550,7 +1018,7 @@ def _replay_config(
         "objective_name": "mean_field_enhancement",
         "on_model_error": "pause",
         "policy": policy,
-        "pool_size": GRID_COUNT,
+        "pool_size": pool_size,
         "schema_version": 1,
         "seed": seed,
         "warmup": REPLAY_WARMUP,
@@ -595,46 +1063,89 @@ def _stored_request(campaign: Path, request_id: str) -> dict[str, object]:
 
 def _answer_table(dataset: Mapping[str, object]) -> dict[int, tuple[float, float]]:
     answers: dict[int, tuple[float, float]] = {}
+    schema = str(dataset.get("schema", SCHEMA_WIDTH_1D))
     for item in cast(list[object], dataset.get("observations")):
         row = _object(item, "observation")
-        index = _as_int(row.get("grid_index"), "grid_index")
+        if schema == SCHEMA_WIDTH_GAP_2D:
+            index = _as_int(row.get("grid_key"), "grid_key")
+        else:
+            index = _as_int(row.get("grid_index"), "grid_index")
         answers[index] = (
             _finite(row.get("objective"), "objective"),
             _finite(row.get("duration_seconds"), "duration"),
         )
-    if set(answers) != set(range(GRID_COUNT)):
+    expected = set(range(GRID_2D_COUNT if schema == SCHEMA_WIDTH_GAP_2D else GRID_COUNT))
+    if set(answers) != expected:
+        if schema == SCHEMA_WIDTH_GAP_2D:
+            raise CampaignError("dataset answers do not cover the fifteen-point grid")
         raise CampaignError("dataset answers do not cover the nine-point grid")
     return answers
 
 
-def _score_campaign(row: Mapping[str, object], maximum: float) -> dict[str, object]:
+def _score_campaign(
+    row: Mapping[str, object],
+    maximum: float,
+    *,
+    schema: str,
+) -> dict[str, object]:
     steps = [_object(item, "step") for item in cast(list[object], row.get("steps"))]
+    if "complete" in row:
+        complete = row.get("complete") is True and len(steps) == REPLAY_BUDGET
+    else:
+        complete = len(steps) == REPLAY_BUDGET
     values = [_finite(step.get("objective"), "objective") for step in steps]
     path = best_path(values)
     threshold = THRESHOLD_FRACTION * maximum
-    hit = evaluations_to_threshold(path, threshold)
-    best_warmup = path[REPLAY_WARMUP - 1]
-    best_final = path[-1]
-    return {
+    hit = evaluations_to_threshold(path, threshold) if path else None
+    if complete:
+        best_warmup = path[REPLAY_WARMUP - 1]
+        best_final = path[-1]
+        improvement: float | None = best_final - best_warmup
+        regret: float | None = maximum - best_final
+        found_max = best_final >= maximum - 1e-12
+    else:
+        best_warmup = path[REPLAY_WARMUP - 1] if len(path) >= REPLAY_WARMUP else None
+        best_final = path[-1] if path else None
+        improvement = None
+        regret = None
+        found_max = False
+    scored: dict[str, object] = {
         "acquisitions": [step.get("acquisition") for step in steps],
         "best_at_6": best_final,
         "best_path": path,
-        "evaluations_to_95": hit,
+        "complete": complete,
+        "evaluations_to_95": hit if complete else None,
+        "found_table_max": found_max if complete else False,
+        "pause_reason": row.get("pause_reason"),
         "policy": row.get("policy"),
         "pool_digest": row.get("pool_digest"),
-        "post_warmup_improvement": best_final - best_warmup,
+        "post_warmup_improvement": improvement,
         "recorded_duration_seconds": sum(
             _finite(step.get("duration_seconds"), "duration") for step in steps
         ),
-        "regret_at_6": maximum - best_final,
+        "regret_at_6": regret,
         "regret_path": [maximum - value for value in path],
         "seed": row.get("seed"),
         "selection_reasons": [step.get("selection_reason") for step in steps],
-        "threshold_status": "reached" if hit is not None else "not_reached",
-        "warmup_reached": hit is not None and hit <= REPLAY_WARMUP,
-        "warmup_widths_mm": row.get("warmup_widths_mm"),
-        "widths_mm": [step.get("width_mm") for step in steps],
+        "threshold_status": (
+            "reached" if complete and hit is not None
+            else ("not_reached" if complete else "incomplete")
+        ),
+        "warmup_reached": bool(complete and hit is not None and hit <= REPLAY_WARMUP),
     }
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        scored["pairs_mm"] = [
+            {
+                "gap_mm": step.get("gap_mm"),
+                "width_mm": step.get("width_mm"),
+            }
+            for step in steps
+        ]
+        scored["warmup_parameters"] = row.get("warmup_parameters")
+    else:
+        scored["warmup_widths_mm"] = row.get("warmup_widths_mm")
+        scored["widths_mm"] = [step.get("width_mm") for step in steps]
+    return scored
 
 
 def _dataset_maximum(dataset: Mapping[str, object]) -> float:
@@ -645,7 +1156,11 @@ def _dataset_maximum(dataset: Mapping[str, object]) -> float:
     return max(values)
 
 
-def _seed0_status(rows: Sequence[Mapping[str, object]]) -> dict[str, object]:
+def _seed0_status(
+    rows: Sequence[Mapping[str, object]],
+    *,
+    schema: str,
+) -> dict[str, object]:
     match = [
         row for row in rows
         if row.get("policy") == "bo_async" and row.get("seed") == 0
@@ -653,29 +1168,59 @@ def _seed0_status(rows: Sequence[Mapping[str, object]]) -> dict[str, object]:
     if len(match) != 1:
         return {"compared": False, "matches_historical_trial": False}
     row = match[0]
+    acquisitions = list(cast(list[object], row.get("acquisitions")))
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        raw_pairs = cast(list[object], row.get("pairs_mm"))
+        pairs = [
+            (
+                _finite(cast(dict[str, object], item).get("width_mm"), "width"),
+                _finite(cast(dict[str, object], item).get("gap_mm"), "gap"),
+            )
+            for item in raw_pairs
+        ]
+        expected = list(HISTORICAL_SEED0_PAIRS_2D)
+        utilities = HISTORICAL_SEED0_ACQUISITIONS_2D
+        utilities_match = _utilities_match(acquisitions, utilities)
+        return {
+            "acquisitions": acquisitions,
+            "compared": True,
+            "matches_historical_trial": pairs == expected and utilities_match,
+            "pairs_mm": pairs,
+        }
     raw_widths = cast(list[object], row.get("widths_mm"))
     widths = [grid_index(_finite(item, "width")) for item in raw_widths]
-    expected = [grid_index(item) for item in HISTORICAL_SEED0_WIDTHS]
-    acquisitions = list(cast(list[object], row.get("acquisitions")))
-    utilities_match = True
-    for actual, recorded in zip(acquisitions, HISTORICAL_SEED0_ACQUISITIONS, strict=True):
-        if recorded is None:
-            utilities_match = actual is None
-        elif isinstance(actual, (int, float)) and not isinstance(actual, bool):
-            utilities_match = math.isclose(float(actual), recorded, rel_tol=0.0, abs_tol=1e-9)
-        else:
-            utilities_match = False
-        if not utilities_match:
-            break
+    expected_widths = [grid_index(item) for item in HISTORICAL_SEED0_WIDTHS]
+    utilities_match = _utilities_match(acquisitions, HISTORICAL_SEED0_ACQUISITIONS)
     return {
         "acquisitions": acquisitions,
         "compared": True,
-        "matches_historical_trial": widths == expected and utilities_match,
+        "matches_historical_trial": widths == expected_widths and utilities_match,
         "widths_mm": list(cast(list[object], row.get("widths_mm"))),
     }
 
 
-def _write_summary(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
+def _utilities_match(actuals: Sequence[object], expected: Sequence[float | None]) -> bool:
+    if len(actuals) != len(expected):
+        return False
+    for actual, recorded in zip(actuals, expected, strict=True):
+        if recorded is None:
+            if actual is not None:
+                return False
+            continue
+        if isinstance(actual, bool) or not isinstance(actual, (int, float)):
+            return False
+        if not math.isclose(float(actual), recorded, rel_tol=0.0, abs_tol=1e-9):
+            return False
+    return True
+
+
+def _write_summary(
+    path: Path,
+    rows: Sequence[Mapping[str, object]],
+    *,
+    schema: str,
+) -> None:
+    del schema
     fields = (
         "policy",
         "n_seeds",
@@ -689,6 +1234,7 @@ def _write_summary(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
         "regret_at_6_iqr",
         "reached_95_count",
         "not_reached_count",
+        "found_table_max_count",
         "warmup_reached_count",
         "post_warmup_improvement_median",
         "recorded_duration_median",
@@ -698,6 +1244,8 @@ def _write_summary(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
         writer.writeheader()
         for policy in REPLAY_POLICIES:
             group = [row for row in rows if row.get("policy") == policy]
+            if not group:
+                continue
             best = _quartile([_finite(row.get("best_at_6"), "best") for row in group])
             regret = _quartile([_finite(row.get("regret_at_6"), "regret") for row in group])
             improvement = _quartile([
@@ -712,6 +1260,7 @@ def _write_summary(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
                 "best_at_6_median": best[0],
                 "best_at_6_q1": best[1],
                 "best_at_6_q3": best[2],
+                "found_table_max_count": sum(bool(row.get("found_table_max")) for row in group),
                 "n_seeds": len(group),
                 "not_reached_count": len(group) - len(reached),
                 "policy": policy,
@@ -726,31 +1275,50 @@ def _write_summary(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
             })
 
 
-def _write_per_seed(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
-    fields = (
+def _write_per_seed(
+    path: Path,
+    rows: Sequence[Mapping[str, object]],
+    *,
+    schema: str,
+) -> None:
+    fields = [
         "seed",
         "policy",
+        "complete",
         "pool_digest",
-        "warmup_widths_mm",
-        "widths_mm",
         "best_at_6",
         "regret_at_6",
         "evaluations_to_95",
         "threshold_status",
+        "found_table_max",
         "warmup_reached",
         "post_warmup_improvement",
         "recorded_duration_seconds",
         "acquisitions",
-    )
+        "pause_reason",
+    ]
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        fields[4:4] = ["warmup_parameters", "pairs_mm"]
+    else:
+        fields[4:4] = ["warmup_widths_mm", "widths_mm"]
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         for row in rows:
             hit = row.get("evaluations_to_95")
-            writer.writerow({
+            if row.get("complete") is not True:
+                shown = "incomplete"
+            elif hit is None:
+                shown = "not_reached"
+            else:
+                shown = hit
+            payload: dict[str, object] = {
                 "acquisitions": _join(row.get("acquisitions")),
                 "best_at_6": row.get("best_at_6"),
-                "evaluations_to_95": "not_reached" if hit is None else hit,
+                "complete": row.get("complete"),
+                "evaluations_to_95": shown,
+                "found_table_max": row.get("found_table_max"),
+                "pause_reason": row.get("pause_reason"),
                 "policy": row.get("policy"),
                 "pool_digest": row.get("pool_digest"),
                 "post_warmup_improvement": row.get("post_warmup_improvement"),
@@ -759,30 +1327,40 @@ def _write_per_seed(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
                 "seed": row.get("seed"),
                 "threshold_status": row.get("threshold_status"),
                 "warmup_reached": row.get("warmup_reached"),
-                "warmup_widths_mm": _join(row.get("warmup_widths_mm")),
-                "widths_mm": _join(row.get("widths_mm")),
-            })
+            }
+            if schema == SCHEMA_WIDTH_GAP_2D:
+                payload["pairs_mm"] = _join_pairs(row.get("pairs_mm"))
+                payload["warmup_parameters"] = _join_pairs(row.get("warmup_parameters"))
+            else:
+                payload["warmup_widths_mm"] = _join(row.get("warmup_widths_mm"))
+                payload["widths_mm"] = _join(row.get("widths_mm"))
+            writer.writerow(payload)
 
 
-def _write_comparison_plots(out_dir: Path, rows: Sequence[Mapping[str, object]]) -> None:
+def _write_comparison_plots(
+    out_dir: Path,
+    rows: Sequence[Mapping[str, object]],
+    *,
+    schema: str,
+) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    regret_label = (
+        "simple regret on the fifteen-point table"
+        if schema == SCHEMA_WIDTH_GAP_2D
+        else "simple regret on the nine-point table"
+    )
     figure, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     _draw_series(axes[0], rows, "best_path", "best observed")
-    _draw_series(axes[1], rows, "regret_path", "simple regret on the nine-point table")
+    _draw_series(axes[1], rows, "regret_path", regret_label)
     figure.tight_layout()
     cast(Any, figure).savefig(out_dir / "comparison.png")
     plt.close(figure)
     _one_plot(out_dir / "best-vs-evaluations.png", rows, "best_path", "best observed")
-    _one_plot(
-        out_dir / "regret-vs-evaluations.png",
-        rows,
-        "regret_path",
-        "simple regret on the nine-point table",
-    )
+    _one_plot(out_dir / "regret-vs-evaluations.png", rows, "regret_path", regret_label)
 
 
 def _one_plot(
@@ -841,56 +1419,124 @@ def _markdown(
     rows: Sequence[Mapping[str, object]],
     maximum: float,
     seed0: Mapping[str, object],
+    *,
+    schema: str,
 ) -> str:
+    complete = [row for row in rows if row.get("complete") is True]
     best = {
         str(policy): _quartile([
             _finite(row.get("best_at_6"), "best")
-            for row in rows
+            for row in complete
             if row.get("policy") == policy
         ])[0]
         for policy in REPLAY_POLICIES
+        if any(row.get("policy") == policy for row in complete)
     }
     statement = dataset.get("statement")
+    if schema == SCHEMA_WIDTH_GAP_2D:
+        campaign_note = (
+            f"{traces.get('logical_evaluations')} logical evaluations across "
+            f"{traces.get('complete_campaigns')} complete campaigns "
+            "(60 planned; incomplete campaigns stay out of the complete medians)"
+        )
+        max_label = "Fifteen-point maximum used only for scoring"
+        seed_note = (
+            "Twenty seeds share one measured table, so this file does not claim "
+            "statistical significance. Distinct unordered warmup sets are counted below."
+        )
+        seed0_ok = (
+            "Seed 0 Bayesian optimization reproduced the historical two-parameter "
+            "pilot order and utilities."
+        )
+        seed0_bad = (
+            "Seed 0 Bayesian optimization did not reproduce the historical "
+            "two-parameter pilot order and utilities."
+        )
+        advantage = _advantage_sentence(best, seed_count=20)
+        warmups = {
+            frozenset(
+                (
+                    _finite(cast(dict[str, object], item).get("width_mm"), "width"),
+                    _finite(cast(dict[str, object], item).get("gap_mm"), "gap"),
+                )
+                for item in cast(list[object], row.get("warmup_parameters") or [])
+            )
+            for row in complete
+            if row.get("policy") == "bo_async"
+        }
+        warmup_line = f"- Distinct unordered warmup sets among complete BO seeds: {len(warmups)}"
+        best_row = max(
+            (
+                _object(item, "observation")
+                for item in cast(list[object], dataset.get("observations"))
+            ),
+            key=lambda item: _finite(item.get("objective"), "objective"),
+        )
+        max_params = (
+            f"{best_row.get('width_mm')} mm × {best_row.get('gap_mm')} mm"
+        )
+    else:
+        campaign_note = (
+            f"{traces.get('logical_evaluations')} "
+            "(15 campaigns, not 15 physical repeats and not 90 new simulations)"
+        )
+        max_label = "Nine-point maximum used only for scoring"
+        seed_note = (
+            "Five seeds share one measured table, so this file does not claim "
+            "statistical significance."
+        )
+        seed0_ok = (
+            "Seed 0 Bayesian optimization reproduced the historical six-point order and utilities."
+        )
+        seed0_bad = (
+            "Seed 0 Bayesian optimization did not reproduce the historical order and utilities."
+        )
+        advantage = _advantage_sentence(best, seed_count=5)
+        warmup_line = ""
+        max_params = "see observations"
     lines = [
         "# OFFLINE REPLAY · MEASURED OPENEMS DATA",
         "",
         statement if isinstance(statement, str) else "",
         "",
         f"- Dataset digest: `{dataset.get('dataset_digest')}`",
+        f"- Schema: {schema}",
         "- Label: OFFLINE_REPLAY_FROM_OPENEMS_PRELIMINARY",
         "- solver_ran: false",
         f"- Real solver calls in this replay: {traces.get('real_solver_calls')}",
-        f"- Logical evaluations: {traces.get('logical_evaluations')} "
-        "(15 campaigns, not 15 physical repeats and not 90 new simulations)",
-        f"- Nine-point maximum used only for scoring: {maximum}",
+        f"- Logical evaluations: {campaign_note}",
+        f"- Incomplete campaigns: {traces.get('incomplete_campaigns')}",
+        f"- {max_label}: {maximum} at {max_params}",
         f"- 95% reporting threshold: {THRESHOLD_FRACTION * maximum}",
         "- The 95% line is a method-comparison mark, not a sensor specification.",
         "- Recorded durations are a cost estimate from the source runs, not a new wall clock.",
         "- Replay CPU time is not a solver speedup.",
         "",
-        _advantage_sentence(best),
-        "Five seeds share one measured table, so this file does not claim "
-        "statistical significance.",
-        "",
-        "## Seed 0 Bayesian sequence",
-        "",
+        advantage,
+        seed_note,
     ]
+    if warmup_line:
+        lines.extend(["", warmup_line])
+    lines.extend(["", "## Seed 0 Bayesian sequence", ""])
     if seed0.get("matches_historical_trial") is True:
-        lines.append(
-            "Seed 0 Bayesian optimization reproduced the historical six-point order and utilities."
-        )
+        lines.append(seed0_ok)
     else:
-        lines.append(
-            "Seed 0 Bayesian optimization did not reproduce the historical order and utilities."
-        )
+        lines.append(seed0_bad)
     lines.extend(["", "## Per seed", ""])
     for row in rows:
         hit = row.get("evaluations_to_95")
-        shown = "not_reached" if hit is None else str(hit)
+        if row.get("complete") is not True:
+            shown = "incomplete"
+        elif hit is None:
+            shown = "not_reached"
+        else:
+            shown = str(hit)
         lines.append(
             f"- seed {row.get('seed')} {row.get('policy')}: "
-            f"best {row.get('best_at_6')}, regret {row.get('regret_at_6')}, "
-            f"evaluations to 95% {shown}, warmup_reached {row.get('warmup_reached')}, "
+            f"complete {row.get('complete')}, best {row.get('best_at_6')}, "
+            f"regret {row.get('regret_at_6')}, evaluations to 95% {shown}, "
+            f"found_table_max {row.get('found_table_max')}, "
+            f"warmup_reached {row.get('warmup_reached')}, "
             f"improvement after warmup {row.get('post_warmup_improvement')}"
         )
     lines.extend([
@@ -898,27 +1544,35 @@ def _markdown(
         "A warmup hit is shared by every policy for that seed and is not credited to "
         "Bayesian optimization.",
         "not_reached stays censored. It is not imputed as a success at evaluation 6.",
+        "Incomplete campaigns are excluded from the complete-campaign medians.",
         "",
     ])
     return "\n".join(lines)
 
 
-def _advantage_sentence(best: Mapping[str, float]) -> str:
+def _advantage_sentence(best: Mapping[str, float], *, seed_count: int) -> str:
+    if "bo_async" not in best:
+        return "No complete Bayesian optimization campaigns were available for the median summary."
     bo = best["bo_async"]
-    others = [best["sobol_fixed"], best["random_fixed"]]
+    others = [best[name] for name in ("sobol_fixed", "random_fixed") if name in best]
+    if not others:
+        return (
+            f"On this {seed_count}-seed replay, only Bayesian optimization produced "
+            "complete campaigns."
+        )
     if bo > max(others):
         return (
-            "On this five-seed replay, Bayesian optimization has the highest "
-            "median best score at evaluation 6."
+            f"On this {seed_count}-seed replay, Bayesian optimization has the highest "
+            "median best score at evaluation 6 among complete campaigns."
         )
-    if bo == others[0] == others[1]:
+    if len(others) == 2 and bo == others[0] == others[1]:
         return (
-            "On this five-seed replay, the three policies have the same "
-            "median best score at evaluation 6."
+            f"On this {seed_count}-seed replay, the three policies have the same "
+            "median best score at evaluation 6 among complete campaigns."
         )
     return (
-        "On this five-seed replay, Bayesian optimization does not have a higher "
-        "median best score than both baselines."
+        f"On this {seed_count}-seed replay, Bayesian optimization does not have a higher "
+        "median best score than both baselines among complete campaigns."
     )
 
 
@@ -941,6 +1595,186 @@ def _write_observations(path: Path, rows: Sequence[Mapping[str, object]]) -> Non
         writer.writeheader()
         for row in rows:
             writer.writerow({key: row.get(key) for key in fields})
+
+
+def _write_observations_2d(path: Path, rows: Sequence[Mapping[str, object]]) -> None:
+    fields = (
+        "width_mm",
+        "gap_mm",
+        "objective",
+        "field_cv",
+        "ey_mean_enhancement",
+        "peak_over_reference_mean",
+        "duration_seconds",
+        "sampling_roi",
+        "source_run",
+        "request_id",
+        "attempt",
+        "candidate_id",
+        "input_sha256",
+        "result_sha256",
+        "source_sha256",
+    )
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(fields))
+        writer.writeheader()
+        for row in rows:
+            payload: dict[str, object] = {key: row.get(key) for key in fields}
+            roi = row.get("sampling_roi")
+            if isinstance(roi, dict):
+                payload["sampling_roi"] = dumps(cast(dict[str, object], roi))
+            cast(Any, writer).writerow(payload)
+
+
+def _write_grid_plot(path: Path, dataset: Mapping[str, object]) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    rows = [
+        _object(item, "observation")
+        for item in cast(list[object], dataset.get("observations"))
+    ]
+    figure, raw_axis = plt.subplots(figsize=(7, 5))
+    axis = cast(Any, raw_axis)
+    widths = [_finite(row.get("width_mm"), "width") for row in rows]
+    gaps = [_finite(row.get("gap_mm"), "gap") for row in rows]
+    scores = [_finite(row.get("objective"), "objective") for row in rows]
+    points = axis.scatter(widths, gaps, c=scores, s=120, cmap="viridis")
+    for row in rows:
+        axis.annotate(
+            f"{_finite(row.get('objective'), 'objective'):.2f}",
+            (
+                _finite(row.get("width_mm"), "width"),
+                _finite(row.get("gap_mm"), "gap"),
+            ),
+            textcoords="offset points",
+            xytext=(4, 4),
+            fontsize=7,
+        )
+        source = str(row.get("source_run", ""))
+        marker = "P" if "2d-pilot" in source else "o"
+        axis.scatter(
+            [_finite(row.get("width_mm"), "width")],
+            [_finite(row.get("gap_mm"), "gap")],
+            s=40,
+            facecolors="none",
+            edgecolors="black",
+            marker=marker,
+        )
+    axis.set_xlabel("rail_width_mm")
+    axis.set_ylabel("slot_gap_mm")
+    axis.set_title("Fifteen-point measured grid · PRELIMINARY")
+    cast(Any, figure).colorbar(points, ax=axis, label="mean_field_enhancement")
+    figure.tight_layout()
+    cast(Any, figure).savefig(path)
+    plt.close(figure)
+
+
+def _dataset_body(
+    *,
+    schema: str,
+    fidelity: Mapping[str, object],
+    ordered: Sequence[Mapping[str, object]],
+    grid: Mapping[str, object],
+    statement: str,
+) -> dict[str, object]:
+    body: dict[str, object] = {
+        "fidelity": dict(fidelity),
+        "kind": "measured_reference_table",
+        "label": "OPENEMS_PRELIMINARY",
+        "observations": list(ordered),
+        "schema": schema,
+        "schema_version": 1,
+        "sources": sorted({str(row["source_run"]) for row in ordered}),
+        "statement": statement,
+        "variable_order": (
+            ["rail_width_mm", "slot_gap_mm"]
+            if schema == SCHEMA_WIDTH_GAP_2D
+            else ["rail_width_mm"]
+        ),
+    }
+    body.update(dict(grid))
+    body["dataset_digest"] = sha256_json(body)
+    return body
+
+
+def _order_width_rows(rows: Sequence[Mapping[str, object]]) -> list[dict[str, object]]:
+    by_index: dict[int, dict[str, object]] = {}
+    for row in rows:
+        index = cast(int, row["grid_index"])
+        if index in by_index:
+            raise CampaignError(
+                f"duplicate rail width {row['width_mm']} from "
+                f"{by_index[index]['source_run']} and {row['source_run']}"
+            )
+        by_index[index] = dict(row)
+    missing = [canonical_width(index) for index in range(GRID_COUNT) if index not in by_index]
+    if missing:
+        raise CampaignError(f"measured grid is missing rail width {missing[0]}")
+    return [by_index[index] for index in range(GRID_COUNT)]
+
+
+def _order_pair_rows(rows: Sequence[Mapping[str, object]]) -> list[dict[str, object]]:
+    by_key: dict[int, dict[str, object]] = {}
+    for row in rows:
+        key = cast(int, row["grid_key"])
+        if key in by_key:
+            raise CampaignError(
+                "duplicate width/gap "
+                f"{row['width_mm']}×{row['gap_mm']} from "
+                f"{by_key[key]['source_run']} and {row['source_run']}"
+            )
+        by_key[key] = dict(row)
+    missing = [canonical_pair(key) for key in range(GRID_2D_COUNT) if key not in by_key]
+    if missing:
+        raise CampaignError(
+            "measured grid is missing width/gap "
+            f"{missing[0][0]}×{missing[0][1]}"
+        )
+    return [by_key[key] for key in range(GRID_2D_COUNT)]
+
+
+def _axis_index(
+    value: object,
+    lower: float,
+    step: float,
+    count: int,
+    label: str,
+) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise CampaignError(f"{label} is not a number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise CampaignError(f"{label} is not finite")
+    index = int(round((number - lower) / step))
+    if index < 0 or index >= count:
+        raise CampaignError(f"{label} {number} is outside the measured grid")
+    snapped = lower + index * step
+    if abs(snapped - number) > 1e-6:
+        raise CampaignError(f"{label} {number} is not on the measured grid")
+    return index
+
+
+def _optional_metric(metrics: Mapping[str, object], name: str) -> float | None:
+    value = metrics.get(name)
+    if value is None:
+        return None
+    return _finite(value, name)
+
+
+def _join_pairs(value: object) -> str:
+    if not isinstance(value, list):
+        return ""
+    parts: list[str] = []
+    for item in cast(list[object], value):
+        if not isinstance(item, dict):
+            parts.append(str(item))
+            continue
+        body = cast(dict[str, object], item)
+        parts.append(f"{body.get('width_mm')}x{body.get('gap_mm')}")
+    return ";".join(parts)
 
 
 def _quartile(values: Sequence[float]) -> tuple[float, float, float, float]:

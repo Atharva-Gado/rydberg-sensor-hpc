@@ -120,6 +120,28 @@ class FakeRuntime:
         return found
 
 
+def fixture_session(
+    root: Path, runtime: FakeRuntime, concurrency: int = 1,
+) -> AdaptiveSession:
+    """Public software fixture; never starts Docker or a solver."""
+    config = preliminary_fixture_config(concurrency)
+    config["budget"] = 1
+    campaign = create_campaign(config, root / "campaign")
+    gateway = DockerGateway(
+        runtime,
+        image_id="sha256:fixture",
+        campaign_id=str(config["campaign_id"]),
+        source_dir=root / "source",
+    )
+    return prepare_execution(
+        campaign.root,
+        root / "execution",
+        preliminary_fixture_baseline(),
+        data_origin="INJECTED_DOCKER",
+        gateway=gateway,
+    )
+
+
 class GatewayTests(unittest.TestCase):
     def test_real_origin_does_not_default_to_injected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -254,22 +276,7 @@ class GatewayTests(unittest.TestCase):
             session.close()
 
     def _session(self, root: Path, runtime: FakeRuntime, concurrency: int = 1) -> AdaptiveSession:
-        config = preliminary_fixture_config(concurrency)
-        config["budget"] = 1
-        campaign = create_campaign(config, root / "campaign")
-        gateway = DockerGateway(
-            runtime,
-            image_id="sha256:fixture",
-            campaign_id=str(config["campaign_id"]),
-            source_dir=root / "source",
-        )
-        return prepare_execution(
-            campaign.root,
-            root / "execution",
-            preliminary_fixture_baseline(),
-            data_origin="INJECTED_DOCKER",
-            gateway=gateway,
-        )
+        return fixture_session(root, runtime, concurrency)
 
     def _run_one(self, *, exit_code: int, write_success: bool) -> dict[str, object]:
         runtime = FakeRuntime()
@@ -339,7 +346,7 @@ def _work_mount(argv: list[str]) -> Path:
     raise AssertionError("container argv has no /work mount")
 
 
-def _score_container(item: dict[str, object], value: float) -> None:
+def score_container(item: dict[str, object], value: float) -> None:
     argv = [str(part) for part in cast(list[object], item["argv"])]
     work = _work_mount(argv)
     frozen_path = work.parents[2] / "inputs" / f"{work.parent.name}.json"
@@ -886,7 +893,7 @@ class _ExitRuntime(FakeRuntime):
             item["status"] = "exited"
             item["exit_code"] = self.exit_code
             if self.write_result:
-                _score_container(item, 1.25)
+                score_container(item, 1.25)
         return super().inspect_container(container_id)
 
     def container_logs(self, container_id: str) -> str:
@@ -922,7 +929,7 @@ class _ClockRuntime(FakeRuntime):
                 item["exit_code"] = 0
                 item["scored"] = True
                 self.score += 0.25
-                _score_container(item, self.score)
+                score_container(item, self.score)
         return super().inspect_container(container_id)
 
 

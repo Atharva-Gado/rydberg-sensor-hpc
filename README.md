@@ -24,7 +24,7 @@ python3 -m venv .venv
 .venv/bin/python scripts/adaptive_search.py demo
 ```
 
-`demo` is a short Branin preset. It is not the five-seed suite and it does not run openEMS. The full comparison and the meaning of its times are in [docs/ADAPTIVE_SEARCH.md](docs/ADAPTIVE_SEARCH.md). A compact table of the already verified five-seed run is in [results/README.md](results/README.md). The scheduler and the adaptive closed loop are in [docs/INTEGRATION.md](docs/INTEGRATION.md). The bounded Mac openEMS trial is in [docs/REAL_ADAPTIVE_TRIAL.md](docs/REAL_ADAPTIVE_TRIAL.md). That trial is a provisional local exploration, not a team-validated design.
+`demo` is a short Branin preset. It is not the five-seed suite and it does not run openEMS. The full comparison and the meaning of its times are in [docs/ADAPTIVE_SEARCH.md](docs/ADAPTIVE_SEARCH.md). A compact table of the already verified five-seed run is in [results/README.md](results/README.md). The scheduler and the adaptive closed loop are in [docs/INTEGRATION.md](docs/INTEGRATION.md). The bounded Mac openEMS trial, including the two-parameter pilot, is in [docs/REAL_ADAPTIVE_TRIAL.md](docs/REAL_ADAPTIVE_TRIAL.md). That trial is a provisional local exploration, not a team-validated design.
 
 ## Layout
 
@@ -32,6 +32,7 @@ python3 -m venv .venv
 | --- | --- |
 | `optimization/adaptive/` | Search controller, synthetic benchmarks, reports, and the evaluator bridge |
 | `scripts/adaptive_search.py` | Command-line entry for that controller, including the Docker fixture demo |
+| `scripts/complete_remaining7.py` | Bounded fixed seven-point collection using the existing CLI; dry-run, stop-on-failure and gated offline comparison. See [the trial guide](docs/REAL_ADAPTIVE_TRIAL.md#remaining-seven-points-after-the-partial-completion). |
 | `scripts/evaluate_slot.py` | Preliminary reference/silicon evaluator |
 | `scripts/openems_local.py` | Mac Docker doctor and one-baseline sensor smoke. See [docs/MAC_OPENEMS.md](docs/MAC_OPENEMS.md) |
 | `run_campaign.py`, `scripts/campaign.py` | Fixed-workload Linux scheduler |
