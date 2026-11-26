@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import math
 import re
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from statistics import median, quantiles
@@ -276,11 +277,18 @@ def load_dataset(path: Path) -> dict[str, object]:
     return document
 
 
-def replay_measured_benchmark(dataset_path: Path, out_dir: Path) -> Path:
+def replay_measured_benchmark(
+    dataset_path: Path,
+    out_dir: Path,
+    *,
+    collection_metadata: Path | None = None,
+) -> Path:
     """Replay three policies on the measured table. This does not call a solver."""
     if out_dir.exists():
         raise FileExistsError(f"{out_dir} already exists")
     dataset = load_dataset(dataset_path)
+    metadata = load_collection_metadata(dataset, collection_metadata, beside=dataset_path.parent)
+    host_started, cpu_started = time.perf_counter(), time.process_time()
     schema = str(dataset.get("schema", SCHEMA_WIDTH_1D))
     answers = _answer_table(dataset)
     fidelity = _object(dataset.get("fidelity"), "fidelity")
@@ -290,6 +298,8 @@ def replay_measured_benchmark(dataset_path: Path, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True)
     (out_dir / "campaigns").mkdir()
     write_json(out_dir / "dataset.json", dataset)
+    if metadata is not None:
+        write_json(out_dir / "collection_metadata.json", metadata)
     campaigns: list[dict[str, object]] = []
     for seed in seeds:
         seed_rows: list[dict[str, object]] = []
@@ -346,44 +356,51 @@ def replay_measured_benchmark(dataset_path: Path, out_dir: Path) -> Path:
         "Twenty seeds reorder one measured fifteen-point table. "
         "They are not independent physical repeats."
         if schema == SCHEMA_WIDTH_GAP_2D
-        else (
-            "Five seeds reorder one measured table. "
-            "They are not independent physical repeats."
-        )
+        else ("Five seeds reorder one measured table. They are not independent physical repeats.")
     )
-    write_json(out_dir / "manifest.json", {
-        "budget": REPLAY_BUDGET,
-        "campaigns": len(campaigns),
-        "complete_campaigns": len(complete),
-        "concurrency": 1,
-        "dataset_digest": dataset["dataset_digest"],
-        "incomplete_campaigns": len(campaigns) - len(complete),
-        "label": REPLAY_ORIGIN,
-        "logical_evaluations": logical,
-        "note": note,
-        "policies": list(REPLAY_POLICIES),
-        "real_solver_calls": 0,
-        "schema": schema,
-        "seeds": list(seeds),
-        "solver_ran": False,
-        "warmup": REPLAY_WARMUP,
-    })
+    write_json(
+        out_dir / "manifest.json",
+        {
+            "budget": REPLAY_BUDGET,
+            "campaigns": len(campaigns),
+            "complete_campaigns": len(complete),
+            "concurrency": 1,
+            "dataset_digest": dataset["dataset_digest"],
+            "incomplete_campaigns": len(campaigns) - len(complete),
+            "label": REPLAY_ORIGIN,
+            "logical_evaluations": logical,
+            "note": note,
+            "policies": list(REPLAY_POLICIES),
+            "real_solver_calls": 0,
+            "schema": schema,
+            "seeds": list(seeds),
+            "solver_ran": False,
+            "replay_host_wall_seconds": time.perf_counter() - host_started,
+            "replay_host_cpu_seconds": time.process_time() - cpu_started,
+            "warmup": REPLAY_WARMUP,
+        },
+    )
     return out_dir
 
 
-def write_replay_report(study_dir: Path, out_dir: Path) -> Path:
+def write_replay_report(
+    study_dir: Path,
+    out_dir: Path,
+    *,
+    collection_metadata: Path | None = None,
+) -> Path:
     """Recompute the comparison from the stored traces. This does not refit a model."""
     if out_dir.exists() and any(out_dir.iterdir()):
         raise FileExistsError(f"{out_dir} already contains a report")
     dataset = load_dataset(study_dir / "dataset.json")
+    metadata = load_collection_metadata(dataset, collection_metadata, beside=study_dir)
     traces = _object(read_json(study_dir / "traces.json"), "traces")
     if traces.get("dataset_digest") != dataset.get("dataset_digest"):
         raise CampaignError("replay traces are not bound to this dataset")
     schema = str(dataset.get("schema", SCHEMA_WIDTH_1D))
     maximum = _dataset_maximum(dataset)
     campaigns = [
-        _object(item, "campaign trace")
-        for item in cast(list[object], traces.get("campaigns"))
+        _object(item, "campaign trace") for item in cast(list[object], traces.get("campaigns"))
     ]
     scored = [_score_campaign(row, maximum, schema=schema) for row in campaigns]
     complete = [row for row in scored if row.get("complete") is True]
@@ -397,7 +414,8 @@ def write_replay_report(study_dir: Path, out_dir: Path) -> Path:
         _write_grid_plot(out_dir / "measured-grid.png", dataset)
     seed0 = _seed0_status(scored, schema=schema)
     (out_dir / "report.md").write_text(
-        _markdown(dataset, traces, scored, maximum, seed0, schema=schema),
+        _markdown(dataset, traces, scored, maximum, seed0, schema=schema)
+        + _report_details(dataset, scored, maximum, metadata, study_dir, out_dir),
         encoding="utf-8",
     )
     return out_dir
@@ -1387,9 +1405,10 @@ def _draw_series(axis: Any, rows: Sequence[Mapping[str, object]], key: str, ylab
     counts = list(range(1, REPLAY_BUDGET + 1))
     for policy in REPLAY_POLICIES:
         group = [row for row in rows if row.get("policy") == policy]
+        if not group:
+            continue
         series = [
-            [_finite(item, key) for item in cast(list[object], row.get(key))]
-            for row in group
+            [_finite(item, key) for item in cast(list[object], row.get(key))] for row in group
         ]
         medians = [median(point[index] for point in series) for index in range(REPLAY_BUDGET)]
         lower = [_quartile([point[index] for point in series])[1] for index in range(REPLAY_BUDGET)]
@@ -1684,15 +1703,14 @@ def _dataset_body(
         "fidelity": dict(fidelity),
         "kind": "measured_reference_table",
         "label": "OPENEMS_PRELIMINARY",
+        "physically_validated": False,
         "observations": list(ordered),
         "schema": schema,
         "schema_version": 1,
         "sources": sorted({str(row["source_run"]) for row in ordered}),
         "statement": statement,
         "variable_order": (
-            ["rail_width_mm", "slot_gap_mm"]
-            if schema == SCHEMA_WIDTH_GAP_2D
-            else ["rail_width_mm"]
+            ["rail_width_mm", "slot_gap_mm"] if schema == SCHEMA_WIDTH_GAP_2D else ["rail_width_mm"]
         ),
     }
     body.update(dict(grid))
@@ -1835,3 +1853,173 @@ def _as_int(value: object, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise CampaignError(f"{label} is not an integer")
     return value
+
+
+def load_collection_metadata(
+    dataset: Mapping[str, object],
+    path: Path | None = None,
+    *,
+    beside: Path,
+) -> dict[str, object] | None:
+    """Read portable collection facts bound to exactly one measured dataset."""
+    if (
+        dataset.get("label") != "OPENEMS_PRELIMINARY"
+        or dataset.get("physically_validated", False) is not False
+    ):
+        raise CampaignError("measured replay requires preliminary, non-validated data")
+    candidate = path if path is not None else beside / "collection_metadata.json"
+    if path is None and not candidate.exists():
+        return None
+    metadata = _object(read_json(candidate), "collection metadata")
+    if type(metadata.get("schema_version")) is not int or metadata.get("schema_version") != 1:
+        raise CampaignError("unsupported collection metadata schema_version")
+    if metadata.get("dataset_digest") != dataset.get("dataset_digest"):
+        raise CampaignError("collection metadata dataset_digest differs")
+    collection = _object(metadata.get("collection", {}), "collection facts")
+    for key, value in collection.items():
+        if value is not None and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise CampaignError(f"collection metadata {key} must be nonnegative or null")
+    return metadata
+
+def _report_details(
+    dataset: Mapping[str, object],
+    rows: Sequence[Mapping[str, object]],
+    maximum: float,
+    metadata: Mapping[str, object] | None,
+    study: Path,
+    report: Path,
+) -> str:
+    complete = [row for row in rows if row.get("complete") is True]
+    lines = [
+        "",
+        "## Main comparison",
+        "",
+        "- Data label: OPENEMS_PRELIMINARY; physically_validated=false; solver_calls=0.",
+        "",
+        "| Policy | Best@6 median [Q1, Q3]; IQR | Regret median [Q1, Q3]; IQR | "
+        "Found table max | Reached 95% | not_reached | Median improvement after warmup |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    with (report / "summary.csv").open(encoding="utf-8", newline="") as stream:
+        for item in csv.DictReader(stream):
+            n = item["n_seeds"]
+            best = (
+                f"{item['best_at_6_median']} [{item['best_at_6_q1']}, "
+                f"{item['best_at_6_q3']}]; {item['best_at_6_iqr']}"
+            )
+            regret = (
+                f"{item['regret_at_6_median']} [{item['regret_at_6_q1']}, "
+                f"{item['regret_at_6_q3']}]; {item['regret_at_6_iqr']}"
+            )
+            lines.append(
+                f"| {item['policy']} | {best} | {regret} | "
+                f"{item['found_table_max_count']}/{n} | {item['reached_95_count']}/{n} | "
+                f"{item['not_reached_count']} | {item['post_warmup_improvement_median']} |"
+            )
+    lines += [
+        "",
+        "## Warmup and first attainment",
+        "",
+        "| Policy | Complete / excluded | Warmup reached 95% | Warmup contained max | "
+        "Improved after warmup |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for policy in REPLAY_POLICIES:
+        all_rows = [row for row in rows if row.get("policy") == policy]
+        group = [row for row in complete if row.get("policy") == policy]
+        warm_max = sum(
+            _finite(cast(list[object], row["best_path"])[REPLAY_WARMUP - 1], "warmup")
+            >= maximum - 1e-12
+            for row in group
+        )
+        warm_hit = sum(row.get("warmup_reached") is True for row in group)
+        improved = sum(_finite(row["post_warmup_improvement"], "improvement") > 0 for row in group)
+        lines.append(
+            f"| {policy} | {len(group)} / {len(all_rows) - len(group)} | "
+            f"{warm_hit} | {warm_max} | {improved} |"
+        )
+    lines += [
+        "",
+        "| Policy | First hit 1 | 2 | 3 | 4 | 5 | 6 | not_reached | incomplete |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for policy in REPLAY_POLICIES:
+        group = [row for row in complete if row.get("policy") == policy]
+        counts = [
+            sum(row.get("evaluations_to_95") == k for row in group)
+            for k in range(1, REPLAY_BUDGET + 1)
+        ]
+        counts += [
+            sum(row.get("threshold_status") == "not_reached" for row in group),
+            sum(row.get("policy") == policy and row.get("complete") is not True for row in rows),
+        ]
+        lines.append("| " + policy + " | " + " | ".join(map(str, counts)) + " |")
+    lines += [
+        "",
+        "Warmup hits are common to all policies for a seed. Unreached targets stay "
+        "not_reached; incomplete campaigns are excluded from ordinary medians. "
+        f"{len({row.get('seed') for row in rows})} replay seeds reuse one finite numerical table, "
+        "not independent physical repeats.",
+        "",
+        "## ROI and collection provenance",
+        "",
+        "The same sampling rules apply, but y limits and averaging area change with gap. "
+        "Each score uses that candidate's own matched reference/silicon ROI.",
+    ]
+    rois: dict[str, list[object]] = {}
+    durations: list[float] = []
+    for raw in cast(list[object], dataset["observations"]):
+        observation = _object(raw, "observation")
+        durations.append(_finite(observation["duration_seconds"], "source duration"))
+        roi = observation.get("sampling_roi")
+        group = rois.setdefault(str(observation.get("gap_mm", "unknown")), [])
+        if roi is not None and roi not in group:
+            group.append(roi)
+    lines += ["", "```json", dumps(rois) if any(rois.values()) else '"not_available"', "```"]
+    origin = (
+        metadata.get("maximum_observation_origin", "unknown/not_available")
+        if metadata
+        else "unknown/not_available"
+    )
+    lines += [
+        "",
+        f"- Maximum observation collection provenance: {dumps(origin)}",
+        "",
+        "## Costs and clocks",
+        "",
+        f"- Accepted source evaluation-duration sum (s): {sum(durations)}",
+        "- These recorded source durations are not the wall time of this replay.",
+    ]
+    facts = _object(metadata.get("collection", {}), "collection") if metadata else {}
+    for key in (
+        "new_attempts",
+        "accepted",
+        "historical_attempts_including_cancelled",
+        "historical_cancelled",
+        "new_campaign_wall_seconds",
+        "new_collection_makespan_seconds",
+        "historical_cancelled_attempt_wall_seconds",
+    ):
+        value = facts.get(key)
+        lines.append(f"- {key}: {value if value is not None else 'unknown/not_available'}")
+    manifest_path = study / "manifest.json"
+    manifest = (
+        _object(read_json(manifest_path), "replay manifest") if manifest_path.is_file() else {}
+    )
+    for key in ("replay_host_wall_seconds", "replay_host_cpu_seconds"):
+        value = manifest.get(key)
+        lines.append(
+            f"- This replay {key}: {value if value is not None else 'unknown/not_available'}"
+        )
+    lines += [
+        "",
+        "Historical collection clocks and this replay's host/CPU clocks are separate. "
+        "No replay timing is a solver speedup. Missing costs are unknown, never zero.",
+        "",
+    ]
+    return "\n".join(lines)

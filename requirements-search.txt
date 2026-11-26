@@ -1,7 +1,8 @@
 # Optional stack for scripts/adaptive_search.py after `pip install -e .`.
 # The legacy sweep workflow does not import these packages.
 # Pins are the versions exercised by the synthetic suite.
-# Python 3.11 or newer. CPU only; a GPU is not required.
+# Pinned NumPy/SciPy require Python >=3.12. Tested: Python 3.14.8, macOS ARM64.
+# The standard-library core separately supports Python >=3.11. CPU only.
 torch==2.15.0
 botorch==0.18.1
 gpytorch==1.15.2

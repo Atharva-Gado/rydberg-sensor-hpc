@@ -189,6 +189,7 @@ class MeasuredGridTests(unittest.TestCase):
             text = (report / "report.md").read_text(encoding="utf-8")
             self.assertIn(REPLAY_ORIGIN, text)
             self.assertIn("censored", text)
+            self.assertIn("This replay replay_host_cpu_seconds: unknown/not_available", text)
 
     def _duplicate(self, root: Path) -> None:
         self._write_run(root / "runs" / "a", range(9))

@@ -1,31 +1,115 @@
 # Adaptive search
 
-This controller chooses the next finite-pool candidate from completed results and from candidates that are still running. It does not solve the electromagnetic model, and it does not submit a Slurm or HTCondor job.
+The adaptive package chooses candidates from completed observations and pending
+coordinates. The high-level local Docker path connects it to the existing
+campaign executor and real preliminary openEMS evaluations. One-worker real
+closed-loop operation and the fifteen-point comparison are complete. Formal
+physical parameters/objectives remain subject to team research approval.
 
-The first command is a short synthetic demonstration. It is not the five-seed suite and it does not run openEMS.
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -e . -r requirements.txt -r requirements-search.txt
-.venv/bin/python scripts/adaptive_search.py demo
-```
-
-Use one interpreter for the whole campaign. Python 3.11 or newer is required. A GPU is not required. The synthetic suite in this repository was run with the pins in `requirements-search.txt`. On Python 3.14, PyTorch may print a `torch.jit.script` future warning; that warning is from PyTorch and the run continues.
-
-`demo` writes a new directory under `analysis/adaptive/` unless you pass `--out`. The five-seed comparison is a different command:
+## Install, see results and reproduce
 
 ```bash
-.venv/bin/python scripts/adaptive_search.py benchmark \
-  --config configs/adaptive/synthetic_demo.json \
-  --out analysis/adaptive/synthetic_full_v1
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -e . -r requirements-search.txt
+.venv/bin/python scripts/adaptive_search.py --help
+.venv/bin/python scripts/adaptive_search.py reproduce --out report/adaptive-reproduced/NEW_ID
 ```
 
-Regenerate tables and plots from a copied study directory, without rerunning the search:
+No PYTHONPATH is needed after editable installation. Choose a new output path.
+The default dataset is the bundled fifteen-point table; its path is resolved
+relative to the CLI source, not a developer's account or current working directory.
+`--dataset PATH` overrides it. `--dry-run` validates digest/metadata, creates no
+output and fits no GP. Reproduce uses only dataset/metadata, never original
+runs, old analysis, Docker, Octave or openEMS. It creates `study/` and `report/`
+with complete comparison/warmup/ROI/cost sections, CSVs and figures. A failed
+seed 0 gate stops later comparisons. An incomplete reproduce is nonzero and
+keeps diagnostics without publishing the primary report.
+
+The Python package core declares >=3.11. Installed pinned distributions report:
+Torch/BoTorch >=3.11, GPyTorch/linear_operator >=3.10, NumPy 2.5.4 and SciPy
+1.18.1 >=3.12. Therefore the full pinned search stack requires >=3.12.
+Python 3.14.8 on macOS ARM64 was tested; this does not establish every supported
+version or platform. On 3.14, Torch 2.15.0 emits a `torch.jit.script` future
+warning. It is not suppressed. A CPU suffices; no GPU is required.
+
+The historical result on this table has BO median Best@6 6.438339873375376,
+Sobol 6.623231113934006 and random 6.438339873375376. BO did not win.
+All 60 campaigns completed (360 logical evaluations, zero replay solver calls).
+There are 15 distinct warmup sets; 15/20 seeds reach 95% during warmup and
+9/20 already contain the maximum. The maximum was measured by fixed collection.
+These seeds share one preliminary numerical table, not independent physical
+replicates. See [the result files](../results/README.md).
+
+`collection_metadata.json` beside the dataset is schema version 1 and bound to
+`dataset_digest`. It supplies recorded collection windows, attempt counts and
+cancelled-attempt cost without needing raw files. Replays carry it into study/;
+`replay-report --collection-metadata PATH` can supply it explicitly. Missing
+metadata/facts are `unknown/not_available`, not 0. A wrong digest is rejected
+before report publication. The current replay's host/CPU times come from its
+new manifest, never a historical replay CPU figure.
+
+## Command map
+
+| Task | Command | Starts solver? |
+| --- | --- | --- |
+| Short synthetic example | `demo --out NEW_DIR` | No |
+| Declared synthetic study | `benchmark --config CONFIG --out NEW_DIR` | No |
+| Synthetic report only | `report STUDY --out NEW_DIR` | No |
+| Full measured comparison | `reproduce --out NEW_DIR` | No |
+| Measured replay only | `replay-benchmark --dataset DATASET --out NEW_DIR` | No |
+| Measured report only | `replay-report STUDY --out NEW_DIR` | No |
+| Strict import of accepted real runs | `measured-dataset --schema width_gap_2d --runs RUNS --out NEW_DIR` | No |
+| Inspect Docker/config | `integration-doctor --backend docker --config CONFIG` | No |
+| Real Docker search | `integration-run --backend docker --config CONFIG --out NEW_RUN` | Yes, after guards |
+| Search/execution status | `integration-status --run RUN_ROOT` | No; file reads only |
+| Continue original execution | `integration-resume --backend docker --run RUN_ROOT` | May start authorized work |
+| Cancel owned containers | `integration-cancel --backend docker --run RUN_ROOT` | No new solver |
+| One run's report | `integration-report --run RUN_ROOT --out NEW_REPORT` | No |
+| Advanced journal API | `init`, `ask`, `tell`, `status`, `reconcile` | No solver by themselves |
+
+`--run` means `RUN_ROOT/campaign` and `RUN_ROOT/execution`. The original pair
+`--campaign DIR --execution DIR` remains valid. Mixed or incomplete forms are
+rejected before mutation. Status and best score come from accepted journal
+events, not a completed attempt or a stale result file.
+
+## Docker quick start and configuration
 
 ```bash
-.venv/bin/python scripts/adaptive_search.py report \
-  analysis/adaptive/synthetic_full_v1
+.venv/bin/python scripts/adaptive_search.py integration-doctor --backend docker --config configs/adaptive/docker_handoff.example.json
+.venv/bin/python scripts/adaptive_search.py integration-run --backend docker --config configs/adaptive/docker_handoff.example.json --out runs/adaptive-docker/NEW_ID --dry-run
+.venv/bin/python scripts/adaptive_search.py integration-status --run runs/adaptive-docker/NEW_ID
+.venv/bin/python scripts/adaptive_search.py integration-resume --backend docker --run runs/adaptive-docker/NEW_ID
+.venv/bin/python scripts/adaptive_search.py integration-cancel --backend docker --run runs/adaptive-docker/NEW_ID
+.venv/bin/python scripts/adaptive_search.py integration-report --run runs/adaptive-docker/NEW_ID --out report/adaptive-trial/NEW_ID
 ```
+
+Run status/resume/cancel/report after creating the authorized run. The example
+starts with `environment_profile.real_execution_enabled=false`. Confirm the
+exploratory domain, objective, resources and permission before enabling real
+execution and removing `--dry-run`. Threads, workers, CPU and memory budgets
+live in `resources`; stage/case/wall timeouts are seconds. `--max-wall-seconds`
+and `--max-failed-evaluations` bound a new campaign; resume cannot change stored
+limits. Read the terminal/log/cleanup status before considering a run settled.
+Unknown daemon state retains ownership and prevents duplicate dispatch.
+
+`environment_profile.docker_image` must be `sha256:` plus 64 lowercase hex
+digits. The example explicitly uses the reviewed ARM64 image. Set another
+immutable ID for another installed image; doctor and plan must resolve the same
+ID. `integration-doctor --backend docker --image sha256:...` inspects an image
+without a config. Supplying both config and image requires a match. No pull,
+build or diagnostic container is performed. OS/architecture and resource totals
+are inspection results, not execution verification. New identity freezes the
+resolved image; resume uses its stored identity, never a replacement default.
+
+## Synthetic examples
+
+```bash
+.venv/bin/python scripts/adaptive_search.py demo --out analysis/adaptive/demo-NEW_ID
+.venv/bin/python scripts/adaptive_search.py report analysis/adaptive/demo-NEW_ID --out report/synthetic-NEW_ID
+```
+
+The optional `benchmark` command executes every seed declared in its config;
+it is separate from the short demo and is not required for handoff verification.
 
 ## Score and runtime
 
@@ -93,7 +177,7 @@ The predeclared targets are Branin `-1.0` and Hartmann-3 `2.5`. They are fixed o
 | Identical tell repeated | No new journal event |
 | Same request, different objective | Rejected. The slot stays pending |
 | Wrong request id, changed digest, non-finite JSON, or an unrelated data class | Rejected. The slot stays pending |
-| Matched `OPENEMS_PRELIMINARY` result on a physical campaign | The attempt ends, the accepted objective stays null, and the slot is free. It does not train the model |
+| Matched `OPENEMS_PRELIMINARY` result | Trains only an explicitly opted-in preliminary campaign; an `OPENEMS_VALIDATED` campaign still refuses it |
 | Model fit error with `on_model_error: pause` | State becomes `paused`. Later `ask` calls return nothing until you start a new campaign |
 | Interrupted journal tail without a final newline | That partial line is dropped on the next open |
 | Snapshot ahead of the journal, or a digest mismatch | Open fails. The directory is not rewritten into a new campaign |
@@ -114,7 +198,7 @@ The stages stay in order: `prepare_slot.py`, `build_slot.m`, `run_slot.py` for t
 
 The solver deadline is the `--timeout-seconds` value. The outer wait is that deadline plus 5 seconds so the runner can write `execution.json` first. A timed-out command is started in its own session, and that session id is recorded at launch. Cleanup follows the remaining members of that session, including a child that ignores `SIGTERM` and a leader that has already exited. It sends `SIGTERM`, waits a bounded grace, then `SIGKILL` if any member remains. It does not signal the caller's process group. The collected result is returned only after that reap. Host baseline and work paths are resolved once before they are placed in argv or used as the working directory. This wrapper does not retry a partial directory and does not invent a missing execution record. It does not call `simulations/slot_case.m`.
 
-A container profile must name `container_python` and `container_octave`. Those are not the host virtualenv or the host Octave binary. Every in-container script and case path is mapped through the longest matching bind. `/lab/work-other` is not treated as inside `/lab/work`. A missing, ambiguous, or malformed bind is rejected. Real execution stays disabled until that profile is confirmed.
+The separate low-level/native adapter container profile must name `container_python` and `container_octave`. Those are not the host virtualenv or the host Octave binary. Every in-container script and case path is mapped through the longest matching bind. `/lab/work-other` is not treated as inside `/lab/work`. A missing, ambiguous, or malformed bind is rejected. That low-level adapter needs its own confirmed profile; the high-level Docker campaign instead uses its frozen Docker image and mounts.
 
 `tell_envelope` can turn a bound injected stage into a request-matched `OPENEMS_PRELIMINARY` envelope. Tests cover that handoff with a stub executor. It is not a physical run, and it never labels the result validated.
 
@@ -128,19 +212,23 @@ Inspect the commands without creating a directory:
   --timeout-seconds 30
 ```
 
-`openems-execute` always exits 2. This release does not run openEMS, SSH, or submit a CHTC job. `completed_unchecked` is not convergence. A nonempty `convergence_evidence` string and `optimization_ready: true` are not validation. Validated physical acceptance stays disabled unless a test installs a visibly synthetic evidence checker. Production defaults do not install one. The manual evaluator cannot bypass approval: a physical campaign needs `approved: true`, an approved domain, and the objective name `mean_field_enhancement` before any directory is created.
+`openems-execute` always exits 2: it is the disabled legacy entry, not the
+implemented high-level Docker path. Use `integration-run` for that path.
+`completed_unchecked` and an arbitrary evidence string do not prove physical
+validation. `OPENEMS_VALIDATED` remains guarded, while explicit preliminary
+opt-in allows exploratory training with `physically_validated=false`.
 
 `configs/adaptive/openems_contract.example.json` is intentionally unapproved. `init` rejects it before creating a directory. The checked-in sample `examples/baseline_metrics_v1.json` remains preliminary.
 
-## What teammates still need to provide
+## Research approval and untested platform boundary
 
-| Owner | Needed before a physical campaign can be initialized |
+| Owner | Remaining formal research / remote integration information |
 | --- | --- |
 | Nick | Approved variable names, units, bounds, and any step or allowed values. Confirmation that maximizing `mean_field_enhancement`, while retaining `field_cv`, is the objective. |
 | Atharva | The container image and bind mounts, and whether that image contains Python as well as Octave. Convergence and reference/silicon checks beyond the current subset in `compare_slot.m`. |
 | Chenchen | The real allocation and queue launch. `SLURM_CPUS_PER_TASK` has to come from that allocation. |
 | Instructor / team | Whether the course still requires a separate C++/OpenMP/CUDA timing study. This Python controller does not claim to be that study. Synthetic concurrency is not an openEMS or CUDA speedup. |
 
-Do not invent those bounds or a uniformity cutoff in the config. The 0.75 mm gap used in the wrapper test is only a software fixture for propagating one number into `params.m`.
+Do not invent those bounds or a uniformity cutoff in the config. The historical trial document separates software fixtures from actual preliminary measurements. Local single-worker Docker execution is verified; a real multi-worker adaptive benchmark and CHTC/Apptainer integration are not. Euler FAKE and slurm/ are optional development tools, not prerequisites for this workflow.
 
 The campaign-controller join, preliminary opt-in, and injected refill demo are described in `docs/INTEGRATION.md`. That path is separate from the synthetic studies recorded here.

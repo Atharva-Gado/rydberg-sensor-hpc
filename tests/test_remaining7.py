@@ -88,6 +88,10 @@ class RemainingSevenTests(unittest.TestCase):
                 "report/adaptive-comparison",
             ):
                 (root / folder / out.name).mkdir(parents=True)
+            write_json(
+                root / "results/adaptive-measured-grid" / out.name / "collection_metadata.json",
+                {"schema_version": 1, "dataset_digest": "bound", "collection": {}},
+            )
             report = root / "report/adaptive-comparison" / out.name
             for name in (
                 "summary.csv",
@@ -139,11 +143,12 @@ class RemainingSevenTests(unittest.TestCase):
                 schema=collection.SCHEMA_WIDTH_GAP_2D,
             )
             before = collection.load_dataset(dataset / "dataset.json")
+            self.assertIs(before["physically_validated"], False)
             after = collection.preliminary_export(dataset / "dataset.json")
             self.assertIs(after["physically_validated"], False)
             self.assertEqual(after["observations"], before["observations"])
             self.assertEqual(after["fidelity"], before["fidelity"])
-            self.assertNotEqual(after["dataset_digest"], before["dataset_digest"])
+            self.assertEqual(after["dataset_digest"], before["dataset_digest"])
             self.assertEqual(collection.preliminary_export(dataset / "dataset.json"), after)
 
     def test_changed_plan_cannot_start_or_resume(self) -> None:

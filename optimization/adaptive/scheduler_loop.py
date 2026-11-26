@@ -9,6 +9,7 @@ from __future__ import annotations
 import fcntl
 import importlib
 import json
+import re
 import sys
 import time
 import uuid
@@ -1590,6 +1591,10 @@ def plan_real_evaluator(document: Mapping[str, object], *, image_id: str) -> dic
         "--cpu-budget",
         str(resource_map.get("threads_per_evaluation", "")),
     ]
+    profile = document.get("environment_profile")
+    if isinstance(profile, Mapping) and "docker_image" in profile:
+        if resolve_docker_image(document) != image_id:
+            raise PreflightError("configured Docker image differs from the execution image")
     missing = real_evaluator_gaps(document)
     if not image_id.startswith("sha256:") or len(image_id) <= 7:
         missing.append("image identity is missing")
@@ -1880,3 +1885,19 @@ def _optional_int(value: object, default: int) -> int:
 def _write(path: Path, value: Mapping[str, object] | dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def resolve_docker_image(document: Mapping[str, object] | None = None) -> str:
+    """Resolve a new campaign's immutable image; historical defaults keep their pin."""
+    profile = document.get("environment_profile") if document is not None else None
+    if profile is None:
+        return PINNED_OPENEMS_IMAGE
+    if not isinstance(profile, Mapping):
+        raise PreflightError("environment_profile must be an object")
+    profile = cast(Mapping[str, object], profile)
+    image = profile.get("docker_image", PINNED_OPENEMS_IMAGE)
+    if not isinstance(image, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", image) is None:
+        raise PreflightError(
+            "environment_profile.docker_image must be sha256: plus 64 lowercase hex digits"
+        )
+    return image

@@ -1,5 +1,14 @@
 # Bounded Mac openEMS adaptive trial
 
+> Historical experiment record, not the new-user Quick Start. The local single-worker
+> Docker loop and fifteen-point comparison are complete. Use
+> [ADAPTIVE_SEARCH.md](ADAPTIVE_SEARCH.md) for current commands and offline reproduce.
+> The original three-batch completion stopped partially; seven later singleton
+> campaigns filled the remaining coordinates. Neither collection command below is
+> an instruction to repeat successful measurements. Original journals/reports stay
+> read-only, including the old cancellation's pending journal entry.
+
+
 This trial asks one local Docker evaluator to score a provisional one-dimensional rail width, update the Gaussian process, and let qLogNEI choose the next width. It is not Nick's domain and it is not a physically validated design. Every score stays `OPENEMS_PRELIMINARY` with `physically_validated` false.
 
 The earlier 2.0 mm sensor smoke used a 30000 timestep cap and is not loaded into this model. This trial freezes a separate baseline at 60000 timesteps. One earlier silicon evaluation took on the order of an hour. A full round of up to six evaluations can take several hours. The eight-hour limit stops new work; it does not promise that six scores will finish.
@@ -63,7 +72,7 @@ Height stays 1.5 mm, slot length stays 20 mm, and the center frequency stays 37.
 
 Remove `--dry-run` only for the one authorized pilot. Use a new `RUN_ID` ending in `-2d-pilot`. One failed evaluation stops new dispatch. Resume cannot raise the wall or failure limit.
 
-## Two-parameter completion and offline comparison
+## Historical three-batch completion: partial, subsequently completed
 
 After the six-point pilot, the missing nine pairs are collected with three fixed Sobol campaigns under `configs/adaptive/mac_two_parameter_completion_gap_*.json`. Each batch keeps both variables, uses `allowed` values only (no step), pool size 3, and the same pilot baseline and image. Build the fifteen-point table with:
 
@@ -177,3 +186,15 @@ The importer, cancellation settlement, seed 0 gate, `bo.py`, physics baseline,
 official draft, historical artifacts, independent probes and Git index were
 preserved. Final status recovery skipped all accepted points and started no
 additional solver attempt.
+
+## Current handoff interface (no new measurement)
+
+`reproduce --out NEW_DIR` now calls the shared report generator for comparison,
+warmup, ROI and cost sections. New measured exports explicitly carry
+`physically_validated=false` in the common dataset builder. The original dataset,
+CSV and independently verified report were not rewritten. A new versioned
+`collection_metadata.json` beside the fifteen-point dataset binds historical
+collection facts to its existing digest; raw runs are not needed for reproduction.
+`complete_remaining7.py` remains a historical bounded collection tool and delegates
+new reports to that common interface; it no longer owns separate statistics or
+appends report sections. Do not execute it as a general Quick Start.

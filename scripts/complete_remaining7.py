@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import resource
 import shutil
 import subprocess
 import sys
@@ -434,18 +433,13 @@ def run_collection(out: Path, spec: dict[str, object]) -> None:
 
 
 def preliminary_export(path: Path) -> dict[str, object]:
-    """Bind the explicit export classification without changing measured scores."""
+    """Read the common builder export without rewriting its classification or scores."""
     table = load_dataset(path)
     if table.get("label") != "OPENEMS_PRELIMINARY":
         raise CampaignError("export is not OPENEMS_PRELIMINARY")
     if "physically_validated" in table and table["physically_validated"] is not False:
         raise CampaignError("preliminary collection cannot claim physical validation")
-    if "physically_validated" not in table:
-        body = {key: value for key, value in table.items() if key != "dataset_digest"}
-        body["physically_validated"] = False
-        body["dataset_digest"] = sha256_json(body)
-        write_json(path, body)
-    return load_dataset(path)
+    return table
 
 
 def compare(out: Path, runs: list[Path], rows: list[dict[str, object]]) -> None:
@@ -473,8 +467,56 @@ def compare(out: Path, runs: list[Path], rows: list[dict[str, object]]) -> None:
     table = preliminary_export(dataset / "dataset.json")
     if table.get("schema") != SCHEMA_WIDTH_GAP_2D:
         raise CampaignError("unexpected dataset schema")
-    cpu_before = resource.getrusage(resource.RUSAGE_CHILDREN)
-    started = time.time()
+    metadata_path = dataset / "collection_metadata.json"
+    if not metadata_path.exists():
+        observations = [
+            expect_dict(item, "observation") for item in cast(list[object], table["observations"])
+        ]
+        states = [obj(run / "execution/state.json") for run in runs]
+        attempts = [
+            expect_dict(attempt, "attempt")
+            for state in states
+            for task in cast(list[object], state["tasks"])
+            for attempt in cast(list[object], expect_dict(task, "task")["attempts"])
+        ]
+        cancelled_seconds = sum(
+            float(value)
+            for attempt in attempts
+            if attempt.get("status") == "cancelled"
+            and isinstance(value := attempt.get("wall_seconds"), (int, float))
+            and not isinstance(value, bool)
+        )
+        best = max(observations, key=lambda item: cast(float, item["objective"]))
+        source = str(best["source_run"])
+        new_states = states[len(SOURCES) :]
+        write_json(
+            metadata_path,
+            {
+                "schema_version": 1,
+                "dataset_digest": table["dataset_digest"],
+                "label": "OPENEMS_PRELIMINARY",
+                "physically_validated": False,
+                "collection": {
+                    "new_attempts": len(rows),
+                    "accepted": len(observations),
+                    "historical_attempts_including_cancelled": len(attempts),
+                    "historical_cancelled": sum(a.get("status") == "cancelled" for a in attempts),
+                    "historical_cancelled_attempt_wall_seconds": cancelled_seconds,
+                    "new_campaign_wall_seconds": sum(
+                        cast(float, row["campaign_wall_seconds"]) for row in rows
+                    ),
+                    "new_collection_makespan_seconds": max(
+                        cast(float, state["finished_at"]) for state in new_states
+                    )
+                    - min(cast(float, state["started_at"]) for state in new_states),
+                },
+                "maximum_observation_origin": {
+                    "source_run": source,
+                    "collection_policy": obj(ROOT / source / "campaign/config.json")["policy"],
+                },
+                "provenance": {"tool": "scripts/complete_remaining7.py"},
+            },
+        )
     if not replay.exists():
         if cli(
             ["replay-benchmark", "--dataset", str(dataset / "dataset.json"), "--out", str(replay)],
@@ -489,12 +531,20 @@ def compare(out: Path, runs: list[Path], rows: list[dict[str, object]]) -> None:
         manifest.get("seeds"),
     ) != (60, 360, 0, list(range(20))):
         raise CampaignError("replay incomplete or changed; no main report")
-    cpu_after = resource.getrusage(resource.RUSAGE_CHILDREN)
-    replay_wall = time.time() - started
     if manifest.get("dataset_digest") != table.get("dataset_digest"):
         raise CampaignError("replay belongs to a different measured dataset")
     if not report.exists():
-        if cli(["replay-report", str(replay), "--out", str(report)], out / "report.log"):
+        if cli(
+            [
+                "replay-report",
+                str(replay),
+                "--out",
+                str(report),
+                "--collection-metadata",
+                str(metadata_path),
+            ],
+            out / "report.log",
+        ):
             raise CampaignError("report/seed 0 gate failed")
     else:
         # Resume rechecks the public R3 gate before trusting any existing summary.
@@ -511,83 +561,20 @@ def compare(out: Path, runs: list[Path], rows: list[dict[str, object]]) -> None:
             raise CampaignError("existing report is incomplete; refusing successful publication")
         with tempfile.TemporaryDirectory(prefix="remaining7-report-gate-") as tmp:
             checked = Path(tmp) / "report"
-            if cli(["replay-report", str(replay), "--out", str(checked)], out / "report-check.log"):
+            if cli(
+                [
+                    "replay-report",
+                    str(replay),
+                    "--out",
+                    str(checked),
+                    "--collection-metadata",
+                    str(metadata_path),
+                ],
+                out / "report-check.log",
+            ):
                 raise CampaignError("resumed report/seed 0 gate failed")
             if (checked / "summary.csv").read_bytes() != (report / "summary.csv").read_bytes():
                 raise CampaignError("existing summary differs from gated traces")
-    traces = obj(replay / "traces.json")
-    campaigns = [expect_dict(item, "trace") for item in cast(list[object], traces["campaigns"])]
-    warmups = {
-        json.dumps(
-            sorted(
-                (cast(dict[str, float], point)["width_mm"], cast(dict[str, float], point)["gap_mm"])
-                for point in cast(list[object], row["warmup_parameters"])
-            )
-        )
-        for row in campaigns
-        if row["policy"] == "bo_async"
-    }
-    observations = [
-        expect_dict(item, "observation") for item in cast(list[object], table["observations"])
-    ]
-    attempts = [
-        expect_dict(attempt, "source attempt")
-        for run in runs
-        for task in cast(list[object], obj(run / "execution/state.json")["tasks"])
-        for attempt in cast(list[object], expect_dict(task, "task")["attempts"])
-    ]
-    cancelled_seconds = sum(
-        float(value)
-        for a in attempts
-        if a.get("status") == "cancelled"
-        and isinstance(value := a.get("wall_seconds"), (int, float))
-        and not isinstance(value, bool)
-    )
-    rois: dict[str, list[object]] = {}
-    for row in observations:
-        values = rois.setdefault(str(row["gap_mm"]), [])
-        if row["sampling_roi"] not in values:
-            values.append(row["sampling_roi"])
-    summary = {
-        "dataset": str(dataset),
-        "replay": str(replay),
-        "report": str(report),
-        "new_campaign_wall_seconds": sum(cast(float, r["campaign_wall_seconds"]) for r in rows),
-        "source_evaluation_seconds_sum": sum(
-            cast(float, r["duration_seconds"]) for r in observations
-        ),
-        "replay_wall_seconds": replay_wall,
-        "replay_cpu_seconds": cpu_after.ru_utime
-        + cpu_after.ru_stime
-        - cpu_before.ru_utime
-        - cpu_before.ru_stime,
-        "distinct_warmup_sets": len(warmups),
-        "new_attempts": 7,
-        "historical_attempts_including_cancelled": len(attempts),
-        "historical_cancelled_attempt_wall_seconds": cancelled_seconds,
-        "sampling_roi_by_gap": rois,
-        "physically_validated": False,
-        "accepted": 15,
-        "historical_cancelled": sum(a.get("status") == "cancelled" for a in attempts),
-        "replay_solver_calls": 0,
-    }
-    if not (out / "comparison.json").exists():
-        write_json(out / "comparison.json", summary)
-        with (report / "report.md").open("a", encoding="utf-8") as stream:
-            stream.write("\n## Collection cost and warmup diversity\n\n")
-            stream.write("```json\n" + json.dumps(summary, indent=2) + "\n```\n\n")
-            stream.write(
-                "ROI coordinates above come from the accepted results. The same sampling rules "
-                "are used, but the y limits and averaging area change with gap; each score uses "
-                "its own matched reference and silicon ROI. These are preliminary model scores, "
-                "not a physically validated optimum.\n\n"
-            )
-            stream.write(
-                "Seven new points came from fixed collection, not BO selection. "
-                "The old cancelled attempt remains in the historical cost (16 attempts, "
-                "15 accepted). Source-duration sums, new campaign wall time and host "
-                "replay CPU time are separate; none is a solver speedup.\n"
-            )
 
 
 def main(argv: list[str] | None = None) -> int:

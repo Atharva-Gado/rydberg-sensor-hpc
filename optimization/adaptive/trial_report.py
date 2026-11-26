@@ -50,11 +50,13 @@ def preview_trial(document: Mapping[str, object]) -> dict[str, object]:
         frozen_candidate = freeze_input(baseline, parameters, threads)
         geometry = cast(dict[str, object], frozen_candidate["geometry"])
         frozen_geometry = {name: geometry[name] for name in names}
-        candidates.append({
-            "candidate_id": candidate.candidate_id,
-            "frozen_geometry": frozen_geometry,
-            "parameters": parameters,
-        })
+        candidates.append(
+            {
+                "candidate_id": candidate.candidate_id,
+                "frozen_geometry": frozen_geometry,
+                "parameters": parameters,
+            }
+        )
         if candidate.candidate_id in pool.warmup_ids:
             warmup_parameters.append(parameters)
     variables = [
@@ -67,7 +69,7 @@ def preview_trial(document: Mapping[str, object]) -> dict[str, object]:
         }
         for variable in domain.variables
     ]
-    from adaptive.scheduler_loop import PINNED_OPENEMS_IMAGE
+    from adaptive.scheduler_loop import resolve_docker_image
 
     return {
         "baseline_config": str(normalized["baseline_config"]),
@@ -75,7 +77,7 @@ def preview_trial(document: Mapping[str, object]) -> dict[str, object]:
         "candidates": candidates,
         "data_class": normalized.get("data_class"),
         "frozen_input": frozen,
-        "image_id": PINNED_OPENEMS_IMAGE,
+        "image_id": resolve_docker_image(document),
         "physically_validated": False,
         "resources": resources,
         "variables": variables,

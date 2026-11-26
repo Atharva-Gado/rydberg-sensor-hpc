@@ -11,3 +11,44 @@ The table keeps the primary dynamic comparison: Branin and Hartmann-3, policies 
 Branin `bo_async` seed 3 at cap 4 is the retained exception. Its best objective is `-0.4344022223818431`, the pool maximum is `-0.41286575771625955`, and the finite-pool regret is `0.021536464665583566`. The other four seeds at that cap reach the pool maximum, so the median regret is still 0. The run does reach the predeclared target `-1.0`.
 
 Recompute the medians from the stored `per_seed.csv` by grouping `comparison=primary`, `scheduling=dynamic`, and the problem, policy, and concurrency above. Take the median of `best_objective`, `finite_pool_regret`, and `makespan_first_start_to_last_end`, and count rows whose `target_status` is `reached`.
+
+## Completed fifteen-point preliminary table
+
+The small shareable input for the current handoff is
+`adaptive-measured-grid/20261125T074507-2d-remaining7/`:
+
+- `dataset.json`: fifteen distinct width/gap pairs, full observed scores/CV,
+  durations, ROI and input/result/source provenance; `OPENEMS_PRELIMINARY`,
+  `physically_validated=false`.
+- `observations.csv`: compact measurement rows.
+- `collection_metadata.json`: schema version 1, bound to the exact dataset
+  digest; recorded collection window, attempt counts and old cancellation cost.
+  Its provenance names original records and their file digests. Reproduction
+  does not need to read those raw records.
+
+Sources are the six-point pilot, two accepted partial-completion results and
+seven later singleton evaluations. Total: 15 accepted, 16 historical attempts,
+including one cancelled attempt. The old pending journal was not backfilled.
+Maximum observed score: 6.623231113934006 at width 2.3 / gap 0.625 mm, from fixed
+collection. The ROI y limits change with gap, and every score uses its own
+matched reference/silicon result.
+
+From an installed checkout, with no original runs/analysis or Docker:
+
+```bash
+.venv/bin/python scripts/adaptive_search.py reproduce --out report/adaptive-reproduced/NEW_ID
+```
+
+This rebuilds the **offline strategy comparison**, not physical simulations:
+60 complete campaigns, 360 logical evaluations, zero solver calls. Expected
+median Best@6: BO 6.438339873375376, fixed Sobol 6.623231113934006, random
+6.438339873375376. Highest-value hits are 9/20, 13/20 and 9/20; 95% hits are
+16/20, 20/20 and 18/20. BO did not win. There are 15 distinct warmup sets;
+15/20 shared warmups already reach 95%, and 9/20 contain the maximum.
+
+Missing collection metadata is reported as unknown rather than zero. A metadata
+file bound to another dataset is rejected. The historical comparison is under
+`report/adaptive-comparison/20261125T074507-2d-remaining7/`; reproduce writes a
+new directory. Package versions, newly measured CPU time and PNG bytes need not
+be identical; seed 0's gate and numerical CSVs remain the checks. No physical
+optimum, statistical significance or solver speedup is claimed.
