@@ -356,7 +356,7 @@ class AdaptiveSession:
                 "and will not be backfilled"
             )
         gateway = self.gateway
-        if identity.get("backend") != "docker":
+        if identity.get("backend") != gateway.backend:
             return "execution backend does not match this controller."
         if identity.get("image_id") != gateway.image_id:
             return "Docker image does not match this execution."
@@ -403,6 +403,12 @@ class AdaptiveSession:
             or _config_digest(self.campaign_root) != recorded_config
         ):
             return "campaign config changed"
+        if gateway.backend == "singularity":
+            from adaptive.singularity_gateway import transport_problem
+
+            problem = transport_problem(gateway, identity)
+            if problem:
+                return problem
         source_problem = _source_problem(identity, gateway)
         if source_problem is not None:
             return source_problem
@@ -651,8 +657,12 @@ class AdaptiveSession:
             record = _record_for_task(self.ledger, str(task["id"]))
             if record is None or record["phase"] == "told":
                 continue
+            if record.get("sif_rejected"):
+                self.paused = True
+                self.pause_reason = str(record["diagnostic"])
+                break
             if (task["status"] == "cancelled"
-                    and task["attempts"][-1].get("backend") == "docker"):
+                    and task["attempts"][-1].get("backend") in {"docker", "singularity"}):
                 continue  # settle_cancelled requires daemon/log/cleanup evidence.
             self._deliver(task, record)
             if self.paused:
@@ -673,10 +683,22 @@ class AdaptiveSession:
         problem = _execution_problem(latest)
         if problem is not None:
             parsed = _execution_failure(problem)
-        elif latest.get("backend") == "docker" and parsed.get("kind") == "success":
+        elif latest.get("backend") in {"docker", "singularity"} and parsed.get("kind") == "success":
             artifact = artifact_problem(result_path, directory / "evaluation")
             if artifact is not None:
                 parsed = _execution_failure(artifact)
+        if latest.get("backend") == "singularity" and parsed.get("kind") == "success":
+            from adaptive.singularity_gateway import frozen_sif_problem
+
+            identity = load_execution_identity(self.execution_root)
+            sif_problem = frozen_sif_problem(identity)
+            if sif_problem is not None:
+                self.paused = True
+                self.pause_reason = sif_problem
+                record["phase"] = "isolated"
+                record["sif_rejected"] = True
+                record["diagnostic"] = sif_problem
+                return
         code = str(parsed.get("code", ""))
         if code in {"input_mismatch", "fidelity_mismatch", "objective_mismatch"}:
             self.paused = True
@@ -819,7 +841,7 @@ def prepare_execution(
         _write(execution_root / "baseline.json", canonical)
         write_execution_identity(execution_root, docker_record)
     identity = {
-        "backend": "docker" if isinstance(gateway, DockerGateway) else "injected",
+        "backend": gateway.backend if isinstance(gateway, DockerGateway) else "injected",
         "campaign_id": viewed["campaign_id"],
         "config_digest": _config_digest(campaign_root),
         "execution_kind": settings.get("execution_kind", "injected"),
@@ -1311,7 +1333,7 @@ def _numbers(value: object) -> dict[str, float]:
 
 
 def _execution_problem(attempt: Mapping[str, Any]) -> str | None:
-    if attempt.get("backend") != "docker":
+    if attempt.get("backend") not in {"docker", "singularity"}:
         return None
     status_name = str(attempt.get("status", ""))
     if status_name in {"cancelled", "failed", "interrupted", "timeout"}:
@@ -1428,7 +1450,7 @@ def _freeze_docker_contract(
     threads = _optional_int(settings.get("threads"), 1)
     canonical = freeze_input(baseline, {}, threads)
     record: dict[str, object] = {
-        "backend": "docker",
+        "backend": gateway.backend,
         "baseline_sha256": sha256_json(canonical),
         "budget": _campaign_budget(campaign_root),
         "campaign_id": str(viewed["campaign_id"]),
@@ -1450,6 +1472,10 @@ def _freeze_docker_contract(
         "threads": threads,
         "workers": _optional_int(settings.get("workers"), 1),
     }
+    if gateway.backend == "singularity":
+        from adaptive.singularity_gateway import freeze_transport
+
+        record.update(freeze_transport(gateway))
     if max_wall_seconds is not None:
         record["max_wall_seconds"] = max_wall_seconds
     if max_failed_evaluations is not None:
@@ -1621,6 +1647,7 @@ def open_evaluator_execution(
     runtime: Any,
     image_id: str,
     baseline: Mapping[str, object],
+    gateway_type: type[DockerGateway] = DockerGateway,
     max_wall_seconds: float | None = None,
     max_failed_evaluations: int | None = None,
 ) -> AdaptiveSession:
@@ -1652,7 +1679,7 @@ def open_evaluator_execution(
     threads = resources.get("threads_per_evaluation")
     if not isinstance(memory, str) or isinstance(threads, bool) or not isinstance(threads, int):
         raise PreflightError("evaluator CPU and memory resources are incomplete")
-    gateway = DockerGateway(
+    gateway = gateway_type(
         runtime,
         image_id=image_id,
         campaign_id=str(normalized["campaign_id"]),

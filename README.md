@@ -118,3 +118,6 @@ fifteen-point `dataset.json`, `observations.csv`, `collection_metadata.json`.
 Historical comparison CSVs/figures may accompany them. Raw `runs/`, generated
 `analysis/`, audit trees, venvs and local settings are not required for offline
 reproduction and should not be duplicated into another bundle or search package.
+
+Euler Singularity preparation (local software fixtures only; no Euler execution
+claim): [setup and staged validation](docs/EULER_ADAPTIVE.md). Docker remains supported.

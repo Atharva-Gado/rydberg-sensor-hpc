@@ -655,6 +655,11 @@ def _verify_run_evidence(
 ) -> None:
     """Validate each frozen execution before comparing fidelity across runs."""
     execution = run_dir / "execution"
+    if identity.get("backend") == "singularity":
+        raise CampaignError(
+            "Singularity measured import is unsupported: SIF/process evidence validation "
+            "is required; use integration-report for this execution"
+        )
     if (
         identity.get("identity_version"),
         identity.get("backend"),

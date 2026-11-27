@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Synthetic: demo, benchmark, report\n"
-            "Real Docker: integration-doctor/run/status/resume/cancel/report\n"
+            "Docker / Singularity: integration-doctor/run/status/resume/cancel/report\n"
             "Offline measured data: reproduce, replay-benchmark, replay-report\n"
             "Advanced journal API: init, ask, tell, status, reconcile\n"
             "Start here: %(prog)s reproduce --out report/adaptive-reproduced/NEW_ID"
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         "integration-doctor",
         help="show solver and scheduler readiness without creating a run",
     )
-    doctor.add_argument("--backend", choices=("native", "docker"), default="native")
+    doctor.add_argument("--backend", choices=("native", "docker", "singularity"), default="native")
     doctor.add_argument("--image", help="immutable sha256 image ID to inspect; no pull/build/run")
     doctor.add_argument(
         "--config", type=Path, help="Docker campaign JSON; inspect its image and resources"
@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         "integration-run",
         help="run a preflighted Docker campaign with the existing controller",
     )
-    integration_run.add_argument("--backend", choices=("docker",), required=True)
+    integration_run.add_argument("--backend", choices=("docker", "singularity"), required=True)
     integration_run.add_argument("--config", type=Path, required=True)
     integration_run.add_argument("--out", type=Path, required=True)
     integration_run.add_argument("--dry-run", action="store_true")
@@ -127,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         "integration-resume",
         help="resume one execution until it is idle, paused, or cancelled",
     )
-    integration_resume.add_argument("--backend", choices=("docker",), required=True)
+    integration_resume.add_argument("--backend", choices=("docker", "singularity"), required=True)
     integration_resume.add_argument(
         "--campaign", type=Path, help="frozen campaign directory; pair with --execution"
     )
@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         "integration-cancel",
         help="cancel only containers owned by a real or fixture Docker execution",
     )
-    integration_cancel.add_argument("--backend", choices=("docker",), required=True)
+    integration_cancel.add_argument("--backend", choices=("docker", "singularity"), required=True)
     integration_cancel.add_argument(
         "--campaign", type=Path, help="frozen campaign directory; pair with --execution"
     )
@@ -341,6 +341,15 @@ def main(argv: list[str] | None = None) -> int:
         "Uses only the measured table; needs no raw runs, Docker, Octave or openEMS.\n"
         "Creates study/ and report/ in a NEW output root. Seed 0 remains a mandatory gate."
     )
+    for name in ("integration-doctor", "integration-run"):
+        subparsers.choices[name].add_argument(
+            "--profile", type=Path, help="Singularity host profile JSON; required for new runs"
+        )
+    for name in ("integration-status", "integration-report"):
+        subparsers.choices[name].add_argument(
+            "--backend", choices=("docker", "singularity"),
+            help="optional assertion against the stored execution backend"
+        )
     args = parser.parse_args(argv)
     if args.command in {
         "integration-resume",
@@ -360,10 +369,12 @@ def main(argv: list[str] | None = None) -> int:
             )
     if (
         args.command == "integration-doctor"
-        and args.backend != "docker"
+        and args.backend == "native"
         and (args.image or args.config)
     ):
-        parser.error("--image/--config require --backend docker")
+        parser.error("--image/--config require --backend docker or singularity")
+    if args.command == "integration-doctor" and args.backend == "singularity" and args.image:
+        parser.error("Singularity uses SIF path/digest in --profile, not --image")
     try:
         return _dispatch(args)
     except Exception as exc:
@@ -394,10 +405,25 @@ def _dispatch(args: argparse.Namespace) -> int:
             return _reconcile(args.campaign, args.request_id, args.action, args.reason)
         if args.command == "openems-plan":
             return _openems_plan(args.baseline, args.geometry, args.work_dir, args.timeout_seconds)
+        if (args.command in {"integration-doctor", "integration-run"}
+                and args.backend == "singularity"):
+            from adaptive.singularity_cli import prepare_or_run
+
+            if args.command == "integration-run":
+                problem = _limit_arguments(args.max_wall_seconds, args.max_failed_evaluations)
+                if problem:
+                    raise PreflightError(problem)
+            return prepare_or_run(args, _drive)
+        if (args.command in {"integration-resume", "integration-cancel"}
+                or (args.command in {"integration-status", "integration-report"}
+                    and args.backend is not None)):
+            recorded_backend = _identity_document(args.execution).get("backend", "docker")
+            if args.backend != recorded_backend:
+                raise PreflightError("requested backend differs from frozen execution")
         if args.command == "integration-doctor":
-            return _integration_doctor(args.backend, image=args.image, config=args.config)
+            return _integration_doctor(str(args.backend), image=args.image, config=args.config)
         if args.command == "integration-demo":
-            return _integration_demo(args.out, args.backend)
+            return _integration_demo(args.out, str(args.backend))
         if args.command == "integration-run":
             return _integration_run(
                 args.config,
@@ -953,6 +979,8 @@ def _stored_origin(execution: Path) -> str:
 def _load_fixture_gateway(
     execution: Path,
     runtime: Any | None = None,
+    *,
+    cancel_only: bool = False,
 ) -> tuple[Any, dict[str, object]]:
     from adaptive.docker_gateway import (
         DockerGateway,
@@ -992,8 +1020,22 @@ def _load_fixture_gateway(
         memory = "256m"
     omp = identity.get("omp_threads")
     omp_threads = omp if isinstance(omp, int) and not isinstance(omp, bool) and omp >= 1 else 1
+    gateway_type = DockerGateway
+    if identity.get("backend") == "singularity":
+        from adaptive.singularity_gateway import SingularityGateway, SingularityRuntime
+
+        gateway_type = SingularityGateway
+        profile = cast(dict[str, object], identity["singularity_profile"])
+        campaign_config = _campaign_document(execution.parent / "campaign")
+        if campaign_config is None:
+            raise RuntimeError("frozen campaign is missing")
+        resources = cast(dict[str, object], campaign_config["resources"])
+        runtime = (
+            runtime if runtime is not None
+            else SingularityRuntime(execution, profile, resources, cancel_only=cancel_only)
+        )
     attached = runtime if runtime is not None else real_runtime()
-    gateway = DockerGateway(
+    gateway = gateway_type(
         attached,
         image_id=image_id,
         campaign_id=campaign_id,
@@ -1066,11 +1108,13 @@ def _integration_resume(
     if refusal is not None:
         print(refusal, file=sys.stderr)
         return 2
-    if runtime is None:
+    if runtime is None and _identity_document(execution).get("backend", "docker") == "docker":
         runtime = _docker_runtime()
         if runtime is None:
             return 2
     gateway, _state = _load_fixture_gateway(execution, runtime)
+    if runtime is None:
+        runtime = gateway.docker
     mode_problem = _mode_problem(
         runtime,
         _campaign_document(campaign),
@@ -1098,11 +1142,13 @@ def _integration_cancel(
 ) -> int:
     from adaptive.scheduler_loop import reopen_execution
 
-    if runtime is None:
+    if runtime is None and _identity_document(execution).get("backend", "docker") == "docker":
         runtime = _docker_runtime()
         if runtime is None:
             return 2
-    gateway, _state = _load_fixture_gateway(execution, runtime)
+    gateway, _state = _load_fixture_gateway(execution, runtime, cancel_only=True)
+    if runtime is None:
+        runtime = gateway.docker
     baseline = _stored_baseline(execution)
     session = reopen_execution(
         campaign,

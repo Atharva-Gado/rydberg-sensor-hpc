@@ -104,3 +104,10 @@ work for Nick/Jackson. A real multi-worker adaptive benchmark also remains
 untested. Neither limitation means the completed local software is missing its
 ask/tell-to-solver connection. Historical execution details remain in
 [REAL_ADAPTIVE_TRIAL.md](REAL_ADAPTIVE_TRIAL.md).
+
+## Euler Singularity preparation
+
+A Singularity transport now reuses the same Controller and adaptive core. It has
+local injected coverage, not Euler execution validation. See [Euler setup and
+staged acceptance](EULER_ADAPTIVE.md) for profiles, CPU-only installation,
+allocation limits, no-requeue behavior and explicit import limitations.
