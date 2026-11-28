@@ -1,0 +1,486 @@
+{
+  "schema_version": 1,
+  "completed": [
+    {
+      "id": "L4_W1p5_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 4,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 1.2617160125220368,
+      "runtime_seconds": 25.482912295032293,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L6_W1p5_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 6,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 1.114214616958658,
+      "runtime_seconds": 40.69864094106015,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L8_W1p5_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 1.1719810810594726,
+      "runtime_seconds": 89.87413954606745,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L8_W2_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 0.622763437940706,
+      "runtime_seconds": 89.7574641049141,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L10_W2p5_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 10,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 1.2800365227960302,
+      "runtime_seconds": 137.01589443604462,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L10_W2_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 10,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 0.5130766918302674,
+      "runtime_seconds": 137.2072356910212,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L4_W1p5_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 4,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 1.2617216801486946,
+      "runtime_seconds": 24.611669634003192,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L6_W1p5_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 6,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 1.1147700486391907,
+      "runtime_seconds": 61.03969461203087,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L8_W1p5_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 1.1719290484925076,
+      "runtime_seconds": 97.29568817594554,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L8_W2_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 0.6230848055358176,
+      "runtime_seconds": 94.26331295596901,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L10_W2p5_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 10,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 1.2798530011167768,
+      "runtime_seconds": 110.2792986909626,
+      "error": "",
+      "optimization_ready": false
+    },
+    {
+      "id": "L10_W2_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 10,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 8,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "status": "completed",
+      "objective": 0.5130610671188022,
+      "runtime_seconds": 125.28573613590561,
+      "error": "",
+      "optimization_ready": false
+    }
+  ],
+  "pending": []
+}

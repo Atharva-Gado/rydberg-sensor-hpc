@@ -1,0 +1,218 @@
+[
+  {
+    "id": "L10_W2p5_r01",
+    "attempt": 1,
+    "slot": 0,
+    "status": "completed",
+    "start_seconds": 0.27215027809143066,
+    "end_seconds": 129.25128626823425,
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  {
+    "id": "L6_W1p5_r02",
+    "attempt": 1,
+    "slot": 1,
+    "status": "completed",
+    "start_seconds": 0.3157966136932373,
+    "end_seconds": 40.807902336120605,
+    "cpus": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  {
+    "id": "L8_W2_r01",
+    "attempt": 1,
+    "slot": 2,
+    "status": "completed",
+    "start_seconds": 0.356536865234375,
+    "end_seconds": 73.9817521572113,
+    "cpus": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ]
+  },
+  {
+    "id": "L4_W1p5_r01",
+    "attempt": 1,
+    "slot": 3,
+    "status": "completed",
+    "start_seconds": 0.4050765037536621,
+    "end_seconds": 20.773292779922485,
+    "cpus": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ]
+  },
+  {
+    "id": "L8_W1p5_r01",
+    "attempt": 1,
+    "slot": 4,
+    "status": "completed",
+    "start_seconds": 0.4454834461212158,
+    "end_seconds": 73.97115015983582,
+    "cpus": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ]
+  },
+  {
+    "id": "L4_W1p5_r02",
+    "attempt": 1,
+    "slot": 5,
+    "status": "completed",
+    "start_seconds": 0.48133134841918945,
+    "end_seconds": 21.052451610565186,
+    "cpus": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+    ]
+  },
+  {
+    "id": "L8_W1p5_r02",
+    "attempt": 1,
+    "slot": 3,
+    "status": "completed",
+    "start_seconds": 21.034604787826538,
+    "end_seconds": 93.66146779060364,
+    "cpus": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ]
+  },
+  {
+    "id": "L10_W2p5_r02",
+    "attempt": 1,
+    "slot": 5,
+    "status": "completed",
+    "start_seconds": 21.250486135482788,
+    "end_seconds": 139.21526074409485,
+    "cpus": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+    ]
+  },
+  {
+    "id": "L8_W2_r02",
+    "attempt": 1,
+    "slot": 1,
+    "status": "completed",
+    "start_seconds": 41.06031513214111,
+    "end_seconds": 113.98983526229858,
+    "cpus": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  {
+    "id": "L10_W2_r02",
+    "attempt": 1,
+    "slot": 4,
+    "status": "completed",
+    "start_seconds": 74.16476202011108,
+    "end_seconds": 200.24883723258972,
+    "cpus": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ]
+  },
+  {
+    "id": "L6_W1p5_r01",
+    "attempt": 1,
+    "slot": 2,
+    "status": "completed",
+    "start_seconds": 74.37411832809448,
+    "end_seconds": 114.96572995185852,
+    "cpus": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ]
+  },
+  {
+    "id": "L10_W2_r01",
+    "attempt": 1,
+    "slot": 3,
+    "status": "completed",
+    "start_seconds": 93.92570495605469,
+    "end_seconds": 215.0106921195984,
+    "cpus": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ]
+  }
+]

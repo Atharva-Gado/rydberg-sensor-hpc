@@ -1,0 +1,34 @@
+test_static_partition_coverage_and_balance (test_campaign.AssignmentTests.test_static_partition_coverage_and_balance) ... ok
+test_explicit_cpu_pool_is_enforced (test_campaign.CampaignTests.test_explicit_cpu_pool_is_enforced) ... ok
+test_failure_is_not_an_objective_and_retry_is_explicit (test_campaign.CampaignTests.test_failure_is_not_an_objective_and_retry_is_explicit) ... ok
+test_graceful_interrupt_resume_and_completed_results_preserved (test_campaign.CampaignTests.test_graceful_interrupt_resume_and_completed_results_preserved) ... ok
+test_hard_controller_crash_adopts_workers_and_lock_prevents_duplicates (test_campaign.CampaignTests.test_hard_controller_crash_adopts_workers_and_lock_prevents_duplicates) ... ok
+test_missing_or_invalid_results_are_failed (test_campaign.CampaignTests.test_missing_or_invalid_results_are_failed) ... ok
+test_pending_input_changed_during_run_is_never_dispatched (test_campaign.CampaignTests.test_pending_input_changed_during_run_is_never_dispatched) ... ok
+test_resume_rejects_changed_workload_and_input_snapshot (test_campaign.CampaignTests.test_resume_rejects_changed_workload_and_input_snapshot) ... ok
+test_static_block_has_no_cross_worker_barrier_and_resumes_assignment (test_campaign.CampaignTests.test_static_block_has_no_cross_worker_barrier_and_resumes_assignment) ... ok
+test_strategies_enforce_batch_barrier_and_dynamic_refill (test_campaign.CampaignTests.test_strategies_enforce_batch_barrier_and_dynamic_refill) ... ok
+test_timeout_kills_ignoring_evaluator_and_descendants (test_campaign.CampaignTests.test_timeout_kills_ignoring_evaluator_and_descendants) ... ok
+test_comparison_rejects_mismatched_or_interrupted_campaigns (test_campaign_report.ReportTests.test_comparison_rejects_mismatched_or_interrupted_campaigns) ... ok
+test_measured_cpu_and_slot_utilization_are_distinct (test_campaign_report.ReportTests.test_measured_cpu_and_slot_utilization_are_distinct) ... ok
+test_objective_mismatch_is_not_a_successful_comparison (test_campaign_report.ReportTests.test_objective_mismatch_is_not_a_successful_comparison) ... ok
+test_invalid_threads (test_execution_resources.ResourceTests.test_invalid_threads) ... ok
+test_local_does_not_bypass_slurm_limits (test_execution_resources.ResourceTests.test_local_does_not_bypass_slurm_limits) ... ok
+test_local_respects_affinity (test_execution_resources.ResourceTests.test_local_respects_affinity) ... ok
+test_slurm_enforces_allocated_cpus (test_execution_resources.ResourceTests.test_slurm_enforces_allocated_cpus) ... ok
+test_slurm_requires_allocation (test_execution_resources.ResourceTests.test_slurm_requires_allocation) ... ok
+test_drift_needs_explicit_override_and_stays_failed (test_scheduling_study.StudyTests.test_drift_needs_explicit_override_and_stays_failed) ... ok
+test_driver_runs_in_sequence_and_does_not_repeat_completed_trials (test_scheduling_study.StudyTests.test_driver_runs_in_sequence_and_does_not_repeat_completed_trials) ... {"trial": "r0", "exit_code": 0}
+{"trial": "r1", "exit_code": 0}
+ok
+test_driver_timeout_stops_and_retains_partial_measurement (test_scheduling_study.StudyTests.test_driver_timeout_stops_and_retains_partial_measurement) ... {"trial": "r0", "exit_code": 124}
+ok
+test_generator_preserves_workload_and_counterbalances_policy_order (test_scheduling_study.StudyTests.test_generator_preserves_workload_and_counterbalances_policy_order) ... ok
+test_plan_rejects_budget_and_changed_workload (test_scheduling_study.StudyTests.test_plan_rejects_budget_and_changed_workload) ... ok
+test_report_accepts_resource_change_but_rejects_solver_change_and_overlap (test_scheduling_study.StudyTests.test_report_accepts_resource_change_but_rejects_solver_change_and_overlap) ... ok
+test_report_rejects_incomplete_study_and_changed_plan_input (test_scheduling_study.StudyTests.test_report_rejects_incomplete_study_and_changed_plan_input) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 33.508s
+
+OK

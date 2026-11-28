@@ -1,0 +1,13 @@
+{
+  "completed_campaigns": 26,
+  "successful_evaluations": 312,
+  "all_input_snapshots_match": true,
+  "all_raw_objectives_match": true,
+  "all_solver_stopping_checks_passed": true,
+  "strict_objective_relative_tolerance": 0.0001,
+  "maximum_relative_difference": 0.00121377252786381,
+  "objective_consistency_passed": false,
+  "executed_runner_sha256": "5f2b56868bc54b0eb5a4160da1390b66a15d163e79b0b5aaece03e728da4eed2",
+  "maintained_runner_sha256": "ae0be174a06b4486632de2c760307cfa352d05c9f3b3fc6dc85ea7818e5c0ad9",
+  "maintenance_note": "After measurements completed, study resume was made to preserve its original completion timestamp. The executed runner is retained verbatim."
+}

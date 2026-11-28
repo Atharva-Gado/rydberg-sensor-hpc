@@ -1,0 +1,282 @@
+{
+  "recorded_at": 1795833957.9423614,
+  "host": "yu-lab-gpu1",
+  "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+  "selected_cpu_topology": [
+    {
+      "cpu": 0,
+      "package": 0,
+      "core": 0
+    },
+    {
+      "cpu": 1,
+      "package": 0,
+      "core": 1
+    },
+    {
+      "cpu": 2,
+      "package": 0,
+      "core": 2
+    },
+    {
+      "cpu": 3,
+      "package": 0,
+      "core": 3
+    },
+    {
+      "cpu": 4,
+      "package": 0,
+      "core": 4
+    },
+    {
+      "cpu": 5,
+      "package": 0,
+      "core": 5
+    },
+    {
+      "cpu": 6,
+      "package": 0,
+      "core": 6
+    },
+    {
+      "cpu": 7,
+      "package": 0,
+      "core": 8
+    },
+    {
+      "cpu": 8,
+      "package": 0,
+      "core": 9
+    },
+    {
+      "cpu": 9,
+      "package": 0,
+      "core": 10
+    },
+    {
+      "cpu": 10,
+      "package": 0,
+      "core": 11
+    },
+    {
+      "cpu": 11,
+      "package": 0,
+      "core": 12
+    },
+    {
+      "cpu": 12,
+      "package": 0,
+      "core": 13
+    },
+    {
+      "cpu": 13,
+      "package": 0,
+      "core": 16
+    },
+    {
+      "cpu": 14,
+      "package": 0,
+      "core": 17
+    },
+    {
+      "cpu": 15,
+      "package": 0,
+      "core": 18
+    },
+    {
+      "cpu": 16,
+      "package": 0,
+      "core": 19
+    },
+    {
+      "cpu": 17,
+      "package": 0,
+      "core": 20
+    },
+    {
+      "cpu": 18,
+      "package": 0,
+      "core": 21
+    },
+    {
+      "cpu": 19,
+      "package": 0,
+      "core": 25
+    },
+    {
+      "cpu": 20,
+      "package": 0,
+      "core": 26
+    },
+    {
+      "cpu": 21,
+      "package": 0,
+      "core": 27
+    },
+    {
+      "cpu": 22,
+      "package": 0,
+      "core": 28
+    },
+    {
+      "cpu": 23,
+      "package": 0,
+      "core": 29
+    },
+    {
+      "cpu": 24,
+      "package": 1,
+      "core": 0
+    },
+    {
+      "cpu": 25,
+      "package": 1,
+      "core": 1
+    },
+    {
+      "cpu": 26,
+      "package": 1,
+      "core": 2
+    },
+    {
+      "cpu": 27,
+      "package": 1,
+      "core": 3
+    },
+    {
+      "cpu": 28,
+      "package": 1,
+      "core": 4
+    },
+    {
+      "cpu": 29,
+      "package": 1,
+      "core": 5
+    },
+    {
+      "cpu": 30,
+      "package": 1,
+      "core": 6
+    },
+    {
+      "cpu": 31,
+      "package": 1,
+      "core": 8
+    },
+    {
+      "cpu": 32,
+      "package": 1,
+      "core": 9
+    },
+    {
+      "cpu": 33,
+      "package": 1,
+      "core": 10
+    },
+    {
+      "cpu": 34,
+      "package": 1,
+      "core": 11
+    },
+    {
+      "cpu": 35,
+      "package": 1,
+      "core": 12
+    },
+    {
+      "cpu": 36,
+      "package": 1,
+      "core": 13
+    },
+    {
+      "cpu": 37,
+      "package": 1,
+      "core": 16
+    },
+    {
+      "cpu": 38,
+      "package": 1,
+      "core": 17
+    },
+    {
+      "cpu": 39,
+      "package": 1,
+      "core": 18
+    },
+    {
+      "cpu": 40,
+      "package": 1,
+      "core": 19
+    },
+    {
+      "cpu": 41,
+      "package": 1,
+      "core": 20
+    },
+    {
+      "cpu": 42,
+      "package": 1,
+      "core": 21
+    },
+    {
+      "cpu": 43,
+      "package": 1,
+      "core": 25
+    },
+    {
+      "cpu": 44,
+      "package": 1,
+      "core": 26
+    },
+    {
+      "cpu": 45,
+      "package": 1,
+      "core": 27
+    },
+    {
+      "cpu": 46,
+      "package": 1,
+      "core": 28
+    },
+    {
+      "cpu": 47,
+      "package": 1,
+      "core": 29
+    }
+  ],
+  "load": [
+    0.10400390625,
+    0.92529296875,
+    7.27197265625
+  ],
+  "meminfo": "MemTotal:       527966000 kB\nMemFree:        490881296 kB\nMemAvailable:   514160976 kB\nBuffers:          586800 kB\nCached:         24591032 kB\nSwapCached:            0 kB\nActive:          1325660 kB\nInactive:       24336784 kB\nActive(anon):     500408 kB\nInactive(anon):        0 kB\nActive(file):     825252 kB\nInactive(file): 24336784 kB\nUnevictable:        3088 kB\nMlocked:               0 kB\nSwapTotal:       2097148 kB\nSwapFree:        2097148 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              1412 kB\nWriteback:             0 kB\nAnonPages:        487980 kB\nMapped:           464436 kB\nShmem:             15784 kB\nKReclaimable:    1544328 kB\nSlab:            3188112 kB\nSReclaimable:    1544328 kB\nSUnreclaim:      1643784 kB\nKernelStack:       25424 kB\nPageTables:        15084 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    266080148 kB\nCommitted_AS:    5006520 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:      478192 kB\nVmallocChunk:          0 kB\nPercpu:           356352 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nUnaccepted:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:    14365184 kB\nDirectMap2M:    188694528 kB\nDirectMap1G:    335544320 kB\n",
+  "free_disk_bytes": 128539688960,
+  "source_sha256": {
+    "run_campaign.py": "0de6ef0b1802206a1e2720eccd2a9d0d1333cc86e25f61f15504149365af8867",
+    "scripts/build_slot.m": "a2901d4c4da0cd8bb036c60f380fa3d3f2500705d908ac939e53aa21377733c9",
+    "scripts/campaign.py": "bd9f44cb442cc58b448b4f6845c1cc52e6721f09e2a2b424f551ae838e0a1b1a",
+    "scripts/campaign_common.py": "2bc796728d0c6523e400e792baa74111cebac362c2dde2d9f0d27d7073fea124",
+    "scripts/campaign_worker.py": "c2e82944036bc7a36d695d8da841c79c8817e5bf01cd145aa4db59ad91054177",
+    "scripts/compare_campaigns.py": "ba6113de8009ce3c79353cc5ea7c0d94832dc9718a9d363e5f52fb0262cb199f",
+    "scripts/compare_slot.m": "eea6cce1b8a23984a1f321278504c2264dbb8a04a3e150c7974edec1171c9a3f",
+    "scripts/configure_native_environment.py": "b109f2207fa0c696bba10c35ed319ef3a05a8a4b93a16161addb0b9a21920ad3",
+    "scripts/evaluate_slot.py": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0",
+    "scripts/execution_resources.py": "3cff5b5a0fdbfdb57db42a657e92b23ba3dc6022843f87dbd633ad1534bd0321",
+    "scripts/export_scheduling_evidence.py": "efe0d870f7c5049d19b002bc8bc4b5f7579d083ff07720c8fe5d34359cb6623f",
+    "scripts/load_openems.m": "6082e781d1503c00a37cd60aa4ccc5745715045dd0c6ead132d981f008f82ae6",
+    "scripts/make_benchmark_cases.py": "6c8e5432f8aff2c050e01e30abecbdd0c62f5f9d586491043d09cd79dc14cf61",
+    "scripts/make_scheduling_study.py": "4bd75c3c3311074b22908c1944bee5337dc257fcd74f230df9c74c54a3c58870",
+    "scripts/prepare_slot.py": "31467a2789df9767ba7a2a49127128b386760659a16b9e06e850c156d1d90795",
+    "scripts/report_scheduling_study.py": "9b40e1bcdf857fff5d5b541959c66b52caede42dfbc627741b7a0b7a04837e24",
+    "scripts/reprocess_slot.py": "aaf9a205c9ffce7f5edd8ef60cb6f1c60626938e494f65374a2cc5d2f63ea7bf",
+    "scripts/run_benchmarks.py": "3e3f133c0fda66648ccd0f7557d45d11035a1bd8a9d8af95a573db323c05f380",
+    "scripts/run_scheduling_study.py": "ae0be174a06b4486632de2c760307cfa352d05c9f3b3fc6dc85ea7818e5c0ad9",
+    "scripts/run_slot.py": "fb7f14a73086d18ca730246d96120a320f755b9b0a8c6044e012a43968261e0e",
+    "scripts/validate_single_task.py": "540b54c5d1279038f7669a91e4727e9f64b12066e987fbc35f93605b90742255"
+  },
+  "notes": [
+    "User-approved original baseline mesh spacing experiment; v2 geometries retained.",
+    "One campaign per configuration; no repeated campaign averages.",
+    "Affinity is not an exclusive CPU reservation."
+  ]
+}

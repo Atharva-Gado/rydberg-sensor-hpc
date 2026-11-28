@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "label": "Six coarse-grid runtime candidates; scheduling only, unvalidated physical bounds",
+  "cases": [
+    {
+      "id": "L8_W1p5",
+      "config": "L8_W1p5.json"
+    },
+    {
+      "id": "L12_W1p5",
+      "config": "L12_W1p5.json"
+    },
+    {
+      "id": "L16_W2",
+      "config": "L16_W2.json"
+    },
+    {
+      "id": "L20_W2",
+      "config": "L20_W2.json"
+    },
+    {
+      "id": "L16_W2p5",
+      "config": "L16_W2p5.json"
+    },
+    {
+      "id": "L20_W3",
+      "config": "L20_W3.json"
+    }
+  ]
+}

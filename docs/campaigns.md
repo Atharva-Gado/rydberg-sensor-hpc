@@ -25,7 +25,20 @@ process affinity, not an exclusive reservation against other server users.
 |---|---|
 | `serial` | One active evaluation, within the same available resource budget |
 | `batch` | Fixed consecutive waves; the next wave waits for every task in the current wave |
+| `static-block` | Predetermined contiguous private queue per slot; no wave barrier or stealing |
+| `static-cyclic` | Predetermined round-robin private queue per slot; no wave barrier or stealing |
 | `dynamic` | Refill each free slot as soon as its previous evaluation completes |
+
+The two static policies provide counterparts to the partitioning ideas in the
+OpenMP loop-scheduling lecture, at whole-simulation granularity. This executor
+uses processes, not an OpenMP loop. `batch` remains a separate barrier baseline;
+it must not be described as OpenMP static scheduling. Dynamic dispatch does not
+predict durations or prioritize jobs: it takes the next pending input whenever
+a slot becomes available.
+
+`--cpu-list 0,1,2,3` can freeze the exact affinity pool across experiments. Its
+length must equal `--cpu-budget`, and IDs must be unique and available. Each
+slot receives a contiguous slice of this list of length `--threads`.
 
 Every evaluation independently runs a reference and silicon simulation. There is
 no cross-task result or reference-field cache. A result is counted as completed
@@ -35,6 +48,34 @@ matches its input snapshot, and reports both solver stopping checks passing.
 the retained `optimization_ready` flag.
 
 ## Task input and Lee's interface
+
+The integration boundary is:
+
+```text
+Physical model and parameter bounds (Nick / simulation team)
+    -> candidate designs (Lee)
+    -> fixed workload manifest (write_candidates)
+    -> campaign queue and CPU slots (Chenchen)
+    -> paired openEMS evaluator (Gado's pipeline, with local execution support)
+    -> result.json -> feedback.json
+    -> next search round (Lee)
+```
+
+| Connection | Current status |
+|---|---|
+| Campaign executor to paired evaluator | Integrated and exercised by the real openEMS benchmarks |
+| Candidate and feedback files | Implemented in `optimization/campaign_io.py` |
+| Lee's actual search algorithm to the executor | Not exercised by this branch's measured studies; separate integration work exists on another branch |
+| Physical bounds and model validity | Supplied and validated by the physical-model/simulation work; not inferred from benchmark choices |
+
+The benchmark candidates were selected manually for scheduling experiments.
+They are not outputs of Lee's optimizer and do not define approved search bounds.
+
+These interface notes describe `feature/dynamic-scheduling`. The separate
+[`feature/adaptive-scheduler-integration` branch](https://github.com/Atharva-Gado/rydberg-sensor-hpc/blob/feature/adaptive-scheduler-integration/docs/INTEGRATION.md)
+documents an adaptive controller integration. That code has not been merged or
+validated as part of the scheduling studies reported here. Its execution modes
+and validation evidence should be assessed separately.
 
 A manifest can reference configuration files relative to its own directory:
 
@@ -72,6 +113,49 @@ The current measured study uses fixed workloads. A continuously adaptive
 candidate generator and its design-quality experiment remain Lee's integration
 work; the scheduler does not implement an optimization algorithm.
 
+### Minimal integration procedure
+
+1. Generate candidates with unique IDs and full simulation inputs, following
+   `configs/slot_baseline.json`. A geometry-only parameter dictionary is not a
+   complete input: material, excitation, numerics and sampling are also required.
+2. Call `write_candidates(candidates, "next_round.json")` to create a new manifest.
+3. Execute the manifest on a configured Linux host, using a fresh output directory:
+
+   ```bash
+   bash scripts/local_env.sh python3 run_campaign.py next_round.json \
+       --output runs/search-round-001 --strategy dynamic \
+       --workers 6 --threads 8 --cpu-budget 48
+   ```
+
+4. Read `runs/search-round-001/feedback.json`, retain each candidate's status and
+   validity information, and let the search algorithm generate the next round.
+   Use a new manifest and output directory for that round.
+
+The resource values above are an example for the benchmark server; choose values
+that fit the actual allocation. The executor sets `numerics.threads` to the
+requested per-task thread count and preserves the other input fields.
+
+Each terminal feedback record contains `id`, `parameters`, `status`, `objective`,
+`runtime_seconds`, `error`, and `optimization_ready`. The objective is the
+dimensionless mean field enhancement, to be maximized. A failed task has a null
+objective; never substitute zero or treat it as a successful evaluation. The
+top-level `completed` list includes terminal failures as well as successes;
+`read_feedback()` returns this list, so consumers must inspect `status`.
+
+`optimization_ready: false` is retained even for a successful preliminary
+simulation. Computational completion does not establish physical validation;
+using preliminary objectives in an exploratory search must be an explicit
+modeling decision. The current evaluator marks its results as preliminary.
+
+The task list is fixed when a campaign starts. Updating a manifest does not add
+tasks to a running campaign, and changed inputs are rejected on resume. Feedback
+can be read as tasks finish, but the supported integration is round-based:
+candidate batch, execution, feedback, next batch. Dynamic FIFO refills slots
+from the existing queue; it does not generate candidates or accept live queue
+appends. To validate this branch's round-based interface with Lee's actual
+algorithm, run this loop and confirm that feedback produces a second candidate
+batch. This check is separate from the other branch's adaptive controller work.
+
 ## Restart and failure handling
 
 Repeat the original command with `--resume` and the same manifest and settings:
@@ -93,6 +177,10 @@ bash scripts/local_env.sh python3 run_campaign.py benchmarks/coarse/cases.json \
 - An exclusive controller lock prevents two controllers from driving the same
   campaign. Changed workload/settings/evaluator or modified input snapshots are
   rejected on resume. Resume is supported on the same Linux host.
+
+New campaigns fingerprint the controller and shared campaign helpers as well
+as the simulation pipeline. Resume across a code change is intentionally
+rejected. Preserve old results and start a new output directory when upgrading.
 
 Run logs are written continuously. To keep a campaign running across an SSH
 disconnect, launch it with `nohup` or your existing terminal-session manager.

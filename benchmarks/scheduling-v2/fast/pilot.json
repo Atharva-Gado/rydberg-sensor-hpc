@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "label": "Short-duration coarse-grid runtime screening; scheduling only",
+  "cases": [
+    {
+      "id": "L4_W1p5",
+      "config": "L4_W1p5.json"
+    },
+    {
+      "id": "L6_W1p5",
+      "config": "L6_W1p5.json"
+    },
+    {
+      "id": "L8_W1p5",
+      "config": "L8_W1p5.json"
+    },
+    {
+      "id": "L8_W2",
+      "config": "L8_W2.json"
+    },
+    {
+      "id": "L10_W2",
+      "config": "L10_W2.json"
+    },
+    {
+      "id": "L10_W2p5",
+      "config": "L10_W2p5.json"
+    }
+  ]
+}

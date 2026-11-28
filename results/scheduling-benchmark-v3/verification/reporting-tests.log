@@ -1,0 +1,11 @@
+test_duplicate_configurations_and_drift_are_not_hidden (test_single_run_report.SingleRunReportTests.test_duplicate_configurations_and_drift_are_not_hidden) ... ok
+test_failed_study_is_archived_without_a_success_report_or_retry (test_single_run_report.SingleRunReportTests.test_failed_study_is_archived_without_a_success_report_or_retry) ... ok
+test_finalizer_overrides_only_the_objective_check (test_single_run_report.SingleRunReportTests.test_finalizer_overrides_only_the_objective_check) ... ok
+test_mesh_only_changes_and_same_workload_are_required (test_single_run_report.SingleRunReportTests.test_mesh_only_changes_and_same_workload_are_required) ... ok
+test_raw_audit_checks_inputs_and_solver_stopping_in_archives (test_single_run_report.SingleRunReportTests.test_raw_audit_checks_inputs_and_solver_stopping_in_archives) ... ok
+test_report_uses_individual_observations (test_single_run_report.SingleRunReportTests.test_report_uses_individual_observations) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.182s
+
+OK

@@ -1,0 +1,10 @@
+{
+  "benchmarks/scheduling-v3/L10_W2.json": "44b0a4b9f4ca4e66d716508445e0dc6841a786ba9f4bd7692562a89da3466254",
+  "benchmarks/scheduling-v3/L4_W1p5.json": "ccd6489bfa7c9f30efe0a8600337e10244a60610acafa13f82cb7ab45bfc77a4",
+  "benchmarks/scheduling-v3/L10_W2p5.json": "d998d8f797e36031e669d5fc22f2a8522a70dac1997e271745ec8c8a20af5c63",
+  "benchmarks/scheduling-v3/plan.json": "cdbac5c2aa3df153f5d22fc542c2361c70f18f7549b381b7176062795b4dd418",
+  "benchmarks/scheduling-v3/L8_W1p5.json": "78210edf5ec3a9dc8695689677b27a70826763e0762ae8aba026ee2403701334",
+  "benchmarks/scheduling-v3/L8_W2.json": "854cae3c6c196c24c372d4957e7b7c7883beed3e47669b40f6f59b496a5c75fa",
+  "benchmarks/scheduling-v3/L6_W1p5.json": "3b719ff00fed511ba0cb682dee335e35abb99020899ee270c5d34bce294e5036",
+  "docs/scheduling-study-v3.md": "a9e902f2eed3049cddc4ac6db15d68cb32e799ec9ec87eb2dd8c27c4c895a95d"
+}

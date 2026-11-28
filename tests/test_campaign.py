@@ -11,6 +11,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from campaign_common import alive, process_token
+from campaign import assigned_slots
+
+
+class AssignmentTests(unittest.TestCase):
+    def test_static_partition_coverage_and_balance(self):
+        self.assertEqual(assigned_slots(4, 2, "static-block"), [0, 0, 1, 1])
+        self.assertEqual(assigned_slots(4, 2, "static-cyclic"), [0, 1, 0, 1])
+        for count in range(1, 18):
+            for workers in range(1, 9):
+                for strategy in ("static-block", "static-cyclic"):
+                    slots = assigned_slots(count, workers, strategy)
+                    self.assertEqual(len(slots), count)
+                    loads = [slots.count(slot) for slot in range(workers)]
+                    self.assertLessEqual(max(loads)-min(loads), 1)
 
 
 @unittest.skipUnless(sys.platform == "linux", "Executor integration tests require Linux")
@@ -61,7 +75,7 @@ class CampaignTests(unittest.TestCase):
     def test_strategies_enforce_batch_barrier_and_dynamic_refill(self):
         manifest = self.manifest([{"delay": 0.7}, {"delay": 0.1}, {"delay": 0.7}, {"delay": 0.1}])
         keys = []
-        for strategy in ("serial", "batch", "dynamic"):
+        for strategy in ("serial", "batch", "static-block", "static-cyclic", "dynamic"):
             output = self.root / strategy
             result = self.run_case(manifest, output, strategy)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -71,6 +85,14 @@ class CampaignTests(unittest.TestCase):
                 self.assertLess(times["C"]["start_seconds"], times["A"]["end_seconds"])
             elif strategy == "batch":
                 self.assertGreaterEqual(times["C"]["start_seconds"], max(times[t]["end_seconds"] for t in ("A", "B")))
+            elif strategy == "static-block":
+                self.assertEqual([times[t]["slot"] for t in "ABCD"], [0, 0, 1, 1])
+                self.assertGreaterEqual(times["B"]["start_seconds"], times["A"]["end_seconds"])
+                self.assertGreaterEqual(times["D"]["start_seconds"], times["C"]["end_seconds"])
+            elif strategy == "static-cyclic":
+                self.assertEqual([times[t]["slot"] for t in "ABCD"], [0, 1, 0, 1])
+                self.assertLess(times["D"]["start_seconds"], times["A"]["end_seconds"])
+                self.assertGreaterEqual(times["C"]["start_seconds"], times["A"]["end_seconds"])
             else:
                 for a, b in zip(timeline, timeline[1:]):
                     self.assertGreaterEqual(b["start_seconds"], a["end_seconds"])
@@ -85,6 +107,30 @@ class CampaignTests(unittest.TestCase):
             self.assertGreater(summary["cpu_seconds"], 0)
             keys.append(summary["comparison_key"])
         self.assertEqual(len(set(keys)), 1)
+
+    def test_static_block_has_no_cross_worker_barrier_and_resumes_assignment(self):
+        manifest = self.manifest([{"delay": 1.3}, {}, {"delay": 0.1}, {"delay": 0.1}])
+        output = self.root / "static-resume"
+        p = self.start(manifest, output, "static-block")
+        self.wait_for(output, lambda s: s["tasks"][3]["status"] == "completed")
+        p.terminate()
+        self.assertEqual(p.wait(timeout=15), 130)
+        self.assertEqual(self.run_case(manifest, output, "static-block", extra=("--resume",)).returncode, 0)
+        s = json.loads((output / "state.json").read_text())
+        self.assertEqual([t["assigned_slot"] for t in s["tasks"]], [0, 0, 1, 1])
+        self.assertEqual([len(t["attempts"]) for t in s["tasks"]], [2, 1, 1, 1])
+
+    def test_explicit_cpu_pool_is_enforced(self):
+        cpus = sorted(os.sched_getaffinity(0))[-2:]
+        manifest = self.manifest([{}, {}])
+        output = self.root / "cpu-pool"
+        args = ("--cpu-list", ",".join(map(str, cpus)))
+        self.assertEqual(self.run_case(manifest, output, extra=args).returncode, 0)
+        s = json.loads((output / "state.json").read_text())
+        self.assertEqual(s["settings"]["cpus"], cpus)
+        self.assertEqual([t["attempts"][0]["cpus"] for t in s["tasks"]], [[cpus[0]], [cpus[1]]])
+        bad = self.run_case(manifest, self.root / "bad-pool", extra=("--cpu-list", f"{cpus[0]},{cpus[0]}"))
+        self.assertNotEqual(bad.returncode, 0)
 
     def test_failure_is_not_an_objective_and_retry_is_explicit(self):
         manifest = self.manifest([{"fail_first": True}, {}])

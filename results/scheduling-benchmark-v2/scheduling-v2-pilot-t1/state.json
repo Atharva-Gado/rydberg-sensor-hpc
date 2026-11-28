@@ -1,0 +1,436 @@
+{
+  "schema_version": 1,
+  "identity": "001d32222ad3dd559f7d6a7556c9d3b4414e95436304092e87195988e234ff3d",
+  "comparison_key": "495c3dd6026b8d3d0aaa76a4bd883afdb794b7e010f8a84046cdd27a61763577",
+  "label": "Six coarse-grid runtime candidates; scheduling only, unvalidated physical bounds",
+  "settings": {
+    "strategy": "dynamic",
+    "workers": 6,
+    "threads": 1,
+    "cpu_budget": 24,
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "execution_mode": "local",
+    "reference_timeout": 180,
+    "silicon_timeout": 480,
+    "case_timeout": 600,
+    "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+    "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0",
+    "pipeline_sha256": {
+      "prepare_slot.py": "31467a2789df9767ba7a2a49127128b386760659a16b9e06e850c156d1d90795",
+      "run_slot.py": "fb7f14a73086d18ca730246d96120a320f755b9b0a8c6044e012a43968261e0e",
+      "build_slot.m": "a2901d4c4da0cd8bb036c60f380fa3d3f2500705d908ac939e53aa21377733c9",
+      "compare_slot.m": "eea6cce1b8a23984a1f321278504c2264dbb8a04a3e150c7974edec1171c9a3f",
+      "load_openems.m": "6082e781d1503c00a37cd60aa4ccc5745715045dd0c6ead132d981f008f82ae6",
+      "execution_resources.py": "3cff5b5a0fdbfdb57db42a657e92b23ba3dc6022843f87dbd633ad1534bd0321",
+      "campaign_worker.py": "c2e82944036bc7a36d695d8da841c79c8817e5bf01cd145aa4db59ad91054177",
+      "campaign.py": "bd9f44cb442cc58b448b4f6845c1cc52e6721f09e2a2b424f551ae838e0a1b1a",
+      "campaign_common.py": "2bc796728d0c6523e400e792baa74111cebac362c2dde2d9f0d27d7073fea124"
+    },
+    "runtime_manifest_sha256": "cbc61b60ab81225b6c938cb34c51c3477a57af0d89b472b701827c3c97efeca0"
+  },
+  "host": "yu-lab-gpu1",
+  "boot_id": "5086a0fd-4bc0-4685-9f93-4e7af1135674",
+  "started_at": 1795826710.6448593,
+  "finished_at": 1795826809.2090886,
+  "status": "interrupted",
+  "resume_count": 0,
+  "tasks": [
+    {
+      "id": "L8_W1p5",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 1.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 1,
+          "mesh_step_mm": 0.75,
+          "slot_mesh_step_mm": 0.125,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.25,
+          "y_edge_margin_mm": 0.125,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "911597b33bd45050f392635077cdb9fcdbccd000292f43d0d3826195f1b286de",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/inputs/L8_W1p5.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "interrupted",
+      "queued_at": 1795826710.6448593,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/cases/L8_W1p5/attempt-001",
+          "slot": 0,
+          "cpus": [
+            0
+          ],
+          "status": "interrupted",
+          "dispatched_at": 1795826710.765218,
+          "worker_pid": 1405065,
+          "worker_token": "58566731",
+          "started_at": 1795826710.8377225,
+          "objective": null,
+          "exit_code": -15,
+          "error": "interrupted",
+          "ended_at": 1795826808.9833639,
+          "wall_seconds": 98.13664371706545,
+          "cpu_seconds": 34.628479,
+          "max_rss_kib": 47876
+        }
+      ]
+    },
+    {
+      "id": "L12_W1p5",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 12,
+          "slot_gap_mm": 1.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 1,
+          "mesh_step_mm": 0.75,
+          "slot_mesh_step_mm": 0.125,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.25,
+          "y_edge_margin_mm": 0.125,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "ae892677bedb96f501118e5b443e06bd534e9eba36d4006b28b56cafc60aa7e1",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/inputs/L12_W1p5.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "interrupted",
+      "queued_at": 1795826710.6448593,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/cases/L12_W1p5/attempt-001",
+          "slot": 1,
+          "cpus": [
+            1
+          ],
+          "status": "interrupted",
+          "dispatched_at": 1795826710.8082983,
+          "worker_pid": 1405066,
+          "worker_token": "58566735",
+          "started_at": 1795826710.8811402,
+          "objective": null,
+          "exit_code": -15,
+          "error": "interrupted",
+          "ended_at": 1795826808.9327564,
+          "wall_seconds": 98.04340790701099,
+          "cpu_seconds": 43.279634,
+          "max_rss_kib": 47872
+        }
+      ]
+    },
+    {
+      "id": "L16_W2",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 16,
+          "slot_gap_mm": 1.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 1,
+          "mesh_step_mm": 0.75,
+          "slot_mesh_step_mm": 0.125,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.25,
+          "y_edge_margin_mm": 0.125,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "f47eebf868cc2a0639e7236d4b7c6958a9d8bf79959f00323186676eed0b53b5",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/inputs/L16_W2.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "interrupted",
+      "queued_at": 1795826710.6448593,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/cases/L16_W2/attempt-001",
+          "slot": 2,
+          "cpus": [
+            2
+          ],
+          "status": "interrupted",
+          "dispatched_at": 1795826710.8497274,
+          "worker_pid": 1405067,
+          "worker_token": "58566740",
+          "started_at": 1795826710.9188356,
+          "objective": null,
+          "exit_code": -15,
+          "error": "interrupted",
+          "ended_at": 1795826808.9726903,
+          "wall_seconds": 98.04487119300757,
+          "cpu_seconds": 47.552834000000004,
+          "max_rss_kib": 47880
+        }
+      ]
+    },
+    {
+      "id": "L20_W2",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 20,
+          "slot_gap_mm": 1.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 1,
+          "mesh_step_mm": 0.75,
+          "slot_mesh_step_mm": 0.125,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.25,
+          "y_edge_margin_mm": 0.125,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "b04a69a578aad378cfed83d1683f3a39b640825d1e9685a864b3ec2edfe37e5a",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/inputs/L20_W2.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "interrupted",
+      "queued_at": 1795826710.6448593,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/cases/L20_W2/attempt-001",
+          "slot": 3,
+          "cpus": [
+            3
+          ],
+          "status": "interrupted",
+          "dispatched_at": 1795826710.892107,
+          "worker_pid": 1405069,
+          "worker_token": "58566744",
+          "started_at": 1795826710.9566987,
+          "objective": null,
+          "exit_code": -15,
+          "error": "interrupted",
+          "ended_at": 1795826808.893521,
+          "wall_seconds": 97.92717268189881,
+          "cpu_seconds": 55.835232,
+          "max_rss_kib": 48384
+        }
+      ]
+    },
+    {
+      "id": "L16_W2p5",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 16,
+          "slot_gap_mm": 1.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 1,
+          "mesh_step_mm": 0.75,
+          "slot_mesh_step_mm": 0.125,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.25,
+          "y_edge_margin_mm": 0.125,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "8c1f1d13b9e90b6647509ab83bbeac853342db2cf9941da95ee37853dc015ac5",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/inputs/L16_W2p5.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "interrupted",
+      "queued_at": 1795826710.6448593,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/cases/L16_W2p5/attempt-001",
+          "slot": 4,
+          "cpus": [
+            4
+          ],
+          "status": "interrupted",
+          "dispatched_at": 1795826710.9337687,
+          "worker_pid": 1405072,
+          "worker_token": "58566748",
+          "started_at": 1795826711.0057716,
+          "objective": null,
+          "exit_code": -15,
+          "error": "interrupted",
+          "ended_at": 1795826808.949034,
+          "wall_seconds": 97.93497160007246,
+          "cpu_seconds": 51.27536,
+          "max_rss_kib": 47872
+        }
+      ]
+    },
+    {
+      "id": "L20_W3",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 20,
+          "slot_gap_mm": 1.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 3
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 1,
+          "mesh_step_mm": 0.75,
+          "slot_mesh_step_mm": 0.125,
+          "air_clearance_mm": 3.0,
+          "source_clearance_mm": 1.5,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.25,
+          "y_edge_margin_mm": 0.125,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "9d60b3a45daedc2e7dd96c20873280c93bf4e3d00df93a5444740df090f2a205",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/inputs/L20_W3.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "interrupted",
+      "queued_at": 1795826710.6448593,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-pilot-t1/cases/L20_W3/attempt-001",
+          "slot": 5,
+          "cpus": [
+            5
+          ],
+          "status": "interrupted",
+          "dispatched_at": 1795826710.9755752,
+          "worker_pid": 1405076,
+          "worker_token": "58566752",
+          "started_at": 1795826711.046463,
+          "objective": null,
+          "exit_code": -15,
+          "error": "interrupted",
+          "ended_at": 1795826808.8935192,
+          "wall_seconds": 97.8391605769284,
+          "cpu_seconds": 57.286136,
+          "max_rss_kib": 47304
+        }
+      ]
+    }
+  ]
+}

@@ -18,6 +18,18 @@ from execution_resources import validate_resources
 
 PROJECT = Path(__file__).resolve().parents[1]
 TERMINAL = {"completed", "failed"}
+STRATEGIES = ("serial", "batch", "static-block", "static-cyclic", "dynamic")
+
+
+def assigned_slots(count, workers, strategy):
+    """Static workers keep private queues; only batch imposes a wave barrier."""
+    if strategy == "static-cyclic":
+        return [index % workers for index in range(count)]
+    if strategy == "static-block":
+        quotient, remainder = divmod(count, workers)
+        return [slot for slot in range(workers)
+                for _ in range(quotient + (slot < remainder))]
+    return [None] * count
 
 
 def read_cases(path, threads):
@@ -185,12 +197,14 @@ class Controller:
         self.save()
         self.event("started", id=task["id"], slot=slot, cpus=cpus, attempt=len(task["attempts"]))
 
-    def ready(self):
+    def ready(self, slot=None):
         tasks = self.state["tasks"]
         pending = [task for task in tasks if task["status"] == "pending"]
         if self.state["settings"]["strategy"] == "batch" and pending:
             wave = min(t["batch"] for t in tasks if t["status"] in ("pending", "running"))
             pending = [t for t in pending if t["batch"] == wave]
+        if slot is not None:
+            pending = [t for t in pending if t.get("assigned_slot") in (None, slot)]
         return pending
 
     def cancel(self):
@@ -236,12 +250,14 @@ class Controller:
                     break
                 used = {t["attempts"][-1]["slot"] for t in active}
                 for slot in range(settings["workers"]):
-                    if len(active) >= limit or not ready:
+                    if len(active) >= limit:
                         break
                     if slot not in used:
-                        task = ready.pop(0)
-                        self.launch(task, slot)
-                        active.append(task)
+                        eligible = self.ready(slot)
+                        if eligible:
+                            task = eligible[0]
+                            self.launch(task, slot)
+                            active.append(task)
                 time.sleep(0.1)
         except BaseException:
             self.stop = True
@@ -265,10 +281,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--strategy", choices=("serial", "batch", "dynamic"), default="dynamic")
+    parser.add_argument("--strategy", choices=STRATEGIES, default="dynamic")
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--cpu-budget", type=int)
+    parser.add_argument("--cpu-list", help="Exact comma-separated CPU affinity pool, in slot order.")
     parser.add_argument("--execution-mode", choices=("local", "slurm"), default="local")
     parser.add_argument("--reference-timeout", type=int, default=1800)
     parser.add_argument("--silicon-timeout", type=int, default=7200)
@@ -288,7 +305,13 @@ def main():
         parser.error("--retry-failed requires --resume.")
     try:
         validate_resources(args.execution_mode, budget)
-        cpus = physical_cpus()[:budget]
+        available = physical_cpus()
+        cpus = ([int(value) for value in args.cpu_list.split(",")]
+                if args.cpu_list else available[:budget])
+        if len(cpus) != len(set(cpus)) or not set(cpus).issubset(available):
+            raise ValueError("CPU list must contain unique allowed CPU IDs.")
+        if args.cpu_list and len(cpus) != budget:
+            raise ValueError("CPU list length must equal the CPU budget.")
         if len(cpus) < budget:
             raise ValueError("Insufficient CPUs in the process affinity mask.")
         label, cases = read_cases(args.cases.resolve(), args.threads)
@@ -301,7 +324,8 @@ def main():
                 "reference_timeout": args.reference_timeout, "silicon_timeout": args.silicon_timeout,
                 "case_timeout": args.case_timeout, "evaluator": str(evaluator), "evaluator_sha256": evaluator_sha}
     pipeline = ("prepare_slot.py", "run_slot.py", "build_slot.m", "compare_slot.m",
-                "load_openems.m", "execution_resources.py", "campaign_worker.py")
+                "load_openems.m", "execution_resources.py", "campaign_worker.py",
+                "campaign.py", "campaign_common.py")
     settings["pipeline_sha256"] = {name: hashlib.sha256((PROJECT / "scripts" / name).read_bytes()).hexdigest()
                                    for name in pipeline}
     packages = PROJECT / "environment/package-sha256.txt"
@@ -350,10 +374,12 @@ def main():
             now = time.time()
             (root / "inputs").mkdir()
             tasks = []
+            allocation = assigned_slots(len(cases), args.workers, args.strategy)
             for index, case in enumerate(cases):
                 config_path = root / "inputs" / f"{case['id']}.json"
                 write_json(config_path, case["parameters"])
                 tasks.append({**case, "config_path": str(config_path), "batch": index // args.workers,
+                              "assigned_slot": allocation[index],
                               "status": "pending", "queued_at": now, "attempts": []})
             comparison = {"cases": cases, "settings": {k: v for k, v in settings.items() if k != "strategy"}}
             state = {"schema_version": 1, "identity": identity, "comparison_key": digest(comparison),

@@ -1,0 +1,15 @@
+test_drift_needs_explicit_override_and_stays_failed (test_scheduling_study.StudyTests.test_drift_needs_explicit_override_and_stays_failed) ... ok
+test_driver_runs_in_sequence_and_does_not_repeat_completed_trials (test_scheduling_study.StudyTests.test_driver_runs_in_sequence_and_does_not_repeat_completed_trials) ... {"trial": "r0", "exit_code": 0}
+{"trial": "r1", "exit_code": 0}
+ok
+test_driver_timeout_stops_and_retains_partial_measurement (test_scheduling_study.StudyTests.test_driver_timeout_stops_and_retains_partial_measurement) ... {"trial": "r0", "exit_code": 124}
+ok
+test_generator_preserves_workload_and_counterbalances_policy_order (test_scheduling_study.StudyTests.test_generator_preserves_workload_and_counterbalances_policy_order) ... ok
+test_plan_rejects_budget_and_changed_workload (test_scheduling_study.StudyTests.test_plan_rejects_budget_and_changed_workload) ... ok
+test_report_accepts_resource_change_but_rejects_solver_change_and_overlap (test_scheduling_study.StudyTests.test_report_accepts_resource_change_but_rejects_solver_change_and_overlap) ... ok
+test_report_rejects_incomplete_study_and_changed_plan_input (test_scheduling_study.StudyTests.test_report_rejects_incomplete_study_and_changed_plan_input) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.456s
+
+OK
