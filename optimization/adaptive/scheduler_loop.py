@@ -7,14 +7,16 @@ and is the only writer that calls tell. Fixed-workload campaigns do not use it.
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import importlib
 import json
+import re
 import sys
 import time
 import uuid
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any, Protocol, TextIO, cast
 
 from adaptive.docker_gateway import (
     EVALUATOR_PIPELINE,
@@ -35,6 +37,7 @@ from adaptive.evaluator_bridge import (
     parse_evaluator_result,
     tell_envelope,
 )
+from adaptive.execution_epochs import execution_epochs, take_execution_lock
 from adaptive.serialize import dumps, sha256_file, sha256_json
 from adaptive.state import (
     ask,
@@ -187,6 +190,7 @@ class AdaptiveSession:
         *,
         data_origin: str,
         gateway: InjectedGateway | DockerGateway | None = None,
+        execution_lock: TextIO | None = None,
     ) -> None:
         if gateway is None and data_origin != "injected":
             raise RuntimeError(
@@ -203,14 +207,35 @@ class AdaptiveSession:
                 raise RuntimeError(problem)
         self.paused = False
         self.pause_reason = ""
+        self.block_new_starts = False
         self.starter: Starter = self.gateway.starter
-        self._lock = (execution_root / ".lock").open("a", encoding="utf-8")
+        singularity = (
+            isinstance(self.gateway, DockerGateway) and self.gateway.backend == "singularity"
+        )
+        run = campaign_root.parent
+        managed = singularity and (run / "epochs").exists()
+        lock_path = (run / "execution" if managed else execution_root) / ".lock"
+        self._lock = execution_lock or take_execution_lock(lock_path)
         try:
-            fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise RuntimeError("Another controller owns this campaign.") from exc
-        self.ledger = _load_ledger(execution_root / "bridge.json")
-        self.controller = _controller(execution_root, _load_state(execution_root))
+            if (singularity and (run / "epochs").exists()
+                    and execution_root.resolve() != execution_epochs(run)[-1].resolve()):
+                raise DockerPaused("execution is archived; select the active continuation epoch")
+            identity = (
+                load_execution_identity(execution_root) if singularity else {}
+            )
+            continuation = identity.get("continuation", {})
+            if continuation:
+                with (campaign_root / "events.jsonl").open("rb") as journal:
+                    prefix = journal.read(continuation["journal_prefix_bytes"])
+                if hashlib.sha256(prefix).hexdigest() != continuation["journal_prefix_sha256"]:
+                    raise DockerPaused("campaign journal prefix differs from continuation evidence")
+            self.prior_issued = int(continuation.get("prior_issued", 0))
+            self.preemption_exemptions = frozenset(continuation.get("failure_guard_exemptions", []))
+            self.ledger = _load_ledger(execution_root / "bridge.json")
+            self.controller = _controller(execution_root, _load_state(execution_root))
+        except BaseException:
+            self.close()
+            raise
 
     def worker_alive(self, task: Mapping[str, Any], attempt: Mapping[str, Any]) -> bool:
         return self.gateway.alive(task, attempt)
@@ -224,6 +249,8 @@ class AdaptiveSession:
             return "unknown"
 
     def cancel_running(self) -> str:
+        self.block_new_starts = True
+        self.settle_cancelled()
         active = self.controller.active()
         if not active:
             self.cancel_settlement = "no-active-work"
@@ -235,14 +262,61 @@ class AdaptiveSession:
                 outcomes.append("unknown")
                 continue
             outcomes.append(self.gateway.cancel(task, cast(Mapping[str, Any], attempts[-1])))
+        self.settle_cancelled()
         if all(item == "cancelled" for item in outcomes):
             self.cancel_settlement = "confirmed"
             return "confirmed"
         self.cancel_settlement = "unconfirmed"
         return "unconfirmed"
 
+    def settle_cancelled(self) -> None:
+        """Deliver only persisted, confirmed cancellations; never ask, retry or start."""
+        for task in _tasks(self.controller):
+            attempts = task.get("attempts")
+            if not isinstance(attempts, list) or not attempts:
+                continue
+            latest = cast(dict[str, Any], attempts[-1])
+            directory = Path(str(latest["directory"]))
+            terminal_path = directory / "daemon_terminal.json"
+            attempt_path = directory / "attempt.json"
+            if not terminal_path.is_file() or not attempt_path.is_file():
+                continue
+            try:
+                terminal = json.loads(terminal_path.read_text(encoding="utf-8"))
+                attempt = json.loads(attempt_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(terminal, dict) or not isinstance(attempt, dict):
+                continue
+            terminal = cast(dict[str, Any], terminal)
+            attempt = cast(dict[str, Any], attempt)
+            if terminal.get("status") != "cancelled":
+                continue
+            identity = load_execution_identity(self.execution_root)
+            if (terminal.get("execution_id") != identity.get("execution_id")
+                    or terminal.get("request_id") != task["id"]
+                    or terminal.get("attempt") != directory.name
+                    or not terminal.get("container_id")
+                    or terminal.get("container_id") != latest.get("container_id")
+                    or terminal.get("container_id") != attempt.get("container_id")
+                    or type(terminal.get("container_exit")) is not int
+                    or terminal.get("container_exit") != attempt.get("container_exit")
+                    or terminal.get("log_status") != "collected"
+                    or attempt.get("log_status") != "collected"
+                    or attempt.get("status") != "cancelled"
+                    or attempt.get("cleanup_complete") is not True):
+                continue
+            self.block_new_starts = True
+            latest.update(attempt)
+            task["status"] = "cancelled"
+            record = _record_for_task(self.ledger, str(task["id"]))
+            if record is not None and record["phase"] != "told":
+                self._deliver(task, record)
+        self.controller.save()
+        self._save_ledger()
+
     def wants_dispatch(self) -> bool:
-        if self.paused:
+        if self.paused or self.block_new_starts:
             return False
         viewed = status(open_campaign(self.campaign_root))
         if viewed["state"] in {"paused", "complete", "search_space_exhausted"}:
@@ -261,11 +335,16 @@ class AdaptiveSession:
             self.pause_reason = problem
             self._isolate_untold(problem)
             return
+        self.settle_cancelled()
         self._retry_log_collection(controller)
         self._recover_journal()
         self._adopt(controller)
-        self._enqueue_reserved(controller)
         self._consume(controller)
+        limit = self._limit_problem(controller)
+        if limit is not None:
+            self._halt_for_limit(limit)
+            return
+        self._enqueue_reserved(controller)
         if not self.paused:
             self._refill(controller)
 
@@ -300,7 +379,7 @@ class AdaptiveSession:
                 "and will not be backfilled"
             )
         gateway = self.gateway
-        if identity.get("backend") != "docker":
+        if identity.get("backend") != gateway.backend:
             return "execution backend does not match this controller."
         if identity.get("image_id") != gateway.image_id:
             return "Docker image does not match this execution."
@@ -347,10 +426,87 @@ class AdaptiveSession:
             or _config_digest(self.campaign_root) != recorded_config
         ):
             return "campaign config changed"
+        if gateway.backend == "singularity":
+            from adaptive.singularity_gateway import transport_problem
+
+            problem = transport_problem(gateway, identity)
+            if problem:
+                return problem
         source_problem = _source_problem(identity, gateway)
         if source_problem is not None:
             return source_problem
         return self._baseline_problem(identity)
+
+    def _limit_problem(self, controller: SchedulerController) -> str | None:
+        """Stop new work at a stored wall or failure limit. Absent limits do nothing."""
+        if not isinstance(self.gateway, DockerGateway):
+            return None
+        try:
+            identity = load_execution_identity(self.execution_root)
+        except DockerPaused:
+            return None
+        wall = identity.get("max_wall_seconds")
+        if isinstance(wall, (int, float)) and not isinstance(wall, bool):
+            started = _state_started_at(self.execution_root)
+            if started is not None and time.time() - started >= float(wall):
+                if controller.active() or self.wants_dispatch():
+                    return "wall-clock limit reached; new evaluations were not started"
+        failed_limit = identity.get("max_failed_evaluations")
+        if isinstance(failed_limit, int) and not isinstance(failed_limit, bool):
+            count = unqualified_failure_count(
+                self.campaign_root, exclude=self.preemption_exemptions
+            )
+            if count >= failed_limit and (controller.active() or self.wants_dispatch()):
+                return (
+                    f"{count} terminated unqualified evaluations reached "
+                    "max_failed_evaluations; new evaluations were not started"
+                )
+        return None
+
+    def _drop_unstarted(self, controller_state: Any) -> None:
+        raw_state = controller_state.state
+        if not isinstance(raw_state, dict):
+            return
+        state = cast(dict[str, Any], raw_state)
+        tasks = state.get("tasks")
+        if not isinstance(tasks, list):
+            return
+        kept: list[object] = []
+        for item in cast(list[object], tasks):
+            if not isinstance(item, dict):
+                kept.append(item)
+                continue
+            task = cast(dict[str, Any], item)
+            attempts = task.get("attempts")
+            if task.get("status") == "pending" and not attempts:
+                continue
+            kept.append(task)
+        state["tasks"] = kept
+
+    def _halt_for_limit(self, reason: str) -> None:
+        self.paused = True
+        self.pause_reason = reason
+        self.block_new_starts = True
+        controller_state = cast(Any, self.controller)
+        controller_state.stop = True
+        self._drop_unstarted(controller_state)
+        path = self.execution_root / "stop.json"
+        if path.exists():
+            return
+        _write(path, {
+            "failed_evaluations": unqualified_failure_count(self.campaign_root),
+            **(
+                {"failure_guard_count": unqualified_failure_count(
+                    self.campaign_root, exclude=self.preemption_exemptions
+                )}
+                if self.preemption_exemptions else {}
+            ),
+            "max_failed_evaluations": _stored_limit(self.execution_root, "max_failed_evaluations"),
+            "max_wall_seconds": _stored_limit(self.execution_root, "max_wall_seconds"),
+            "reason": reason,
+            "started_at": _state_started_at(self.execution_root),
+            "stopped_at": time.time(),
+        })
 
     def _baseline_problem(self, identity: Mapping[str, Any]) -> str | None:
         recorded = identity.get("baseline_sha256")
@@ -532,6 +688,13 @@ class AdaptiveSession:
             record = _record_for_task(self.ledger, str(task["id"]))
             if record is None or record["phase"] == "told":
                 continue
+            if record.get("sif_rejected"):
+                self.paused = True
+                self.pause_reason = str(record["diagnostic"])
+                break
+            if (task["status"] == "cancelled"
+                    and task["attempts"][-1].get("backend") in {"docker", "singularity"}):
+                continue  # settle_cancelled requires daemon/log/cleanup evidence.
             self._deliver(task, record)
             if self.paused:
                 break
@@ -551,10 +714,22 @@ class AdaptiveSession:
         problem = _execution_problem(latest)
         if problem is not None:
             parsed = _execution_failure(problem)
-        elif latest.get("backend") == "docker" and parsed.get("kind") == "success":
+        elif latest.get("backend") in {"docker", "singularity"} and parsed.get("kind") == "success":
             artifact = artifact_problem(result_path, directory / "evaluation")
             if artifact is not None:
                 parsed = _execution_failure(artifact)
+        if latest.get("backend") == "singularity" and parsed.get("kind") == "success":
+            from adaptive.singularity_gateway import frozen_sif_problem
+
+            identity = load_execution_identity(self.execution_root)
+            sif_problem = frozen_sif_problem(identity)
+            if sif_problem is not None:
+                self.paused = True
+                self.pause_reason = sif_problem
+                record["phase"] = "isolated"
+                record["sif_rejected"] = True
+                record["diagnostic"] = sif_problem
+                return
         code = str(parsed.get("code", ""))
         if code in {"input_mismatch", "fidelity_mismatch", "objective_mismatch"}:
             self.paused = True
@@ -564,6 +739,7 @@ class AdaptiveSession:
             return
         if (
             parsed["kind"] != "success"
+            and latest.get("status") != "cancelled"
             and code not in {"input_mismatch", "fidelity_mismatch", "objective_mismatch"}
             and self._retry(task, record)
         ):
@@ -641,6 +817,9 @@ class AdaptiveSession:
                 continue
             request_map = cast(dict[str, object], request)
             request_id = request_map.get("request_id")
+            issued_index = request_map.get("issued_index")
+            if isinstance(issued_index, int) and issued_index < self.prior_issued:
+                continue
             if not isinstance(request_id, str) or request_id in requests:
                 continue
             self._remember(request_map, phase="reserved")
@@ -654,6 +833,10 @@ def prepare_execution(
     *,
     data_origin: str,
     gateway: InjectedGateway | DockerGateway | None = None,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
+    continuation: Mapping[str, object] | None = None,
+    execution_lock: TextIO | None = None,
 ) -> AdaptiveSession:
     """Create the controller directory for a campaign that already exists."""
     if gateway is None and data_origin != "injected":
@@ -674,16 +857,29 @@ def prepare_execution(
         settings["execution_kind"] = gateway.execution_kind
         settings["image_id"] = gateway.image_id
         settings["memory"] = gateway.memory
+        if max_wall_seconds is not None:
+            settings["max_wall_seconds"] = max_wall_seconds
+        if max_failed_evaluations is not None:
+            settings["max_failed_evaluations"] = max_failed_evaluations
         docker_record, canonical = _freeze_docker_contract(
-            gateway, settings, viewed, baseline, campaign_root, data_origin
+            gateway,
+            settings,
+            viewed,
+            baseline,
+            campaign_root,
+            data_origin,
+            max_wall_seconds=max_wall_seconds,
+            max_failed_evaluations=max_failed_evaluations,
         )
     execution_root.mkdir(parents=True)
     (execution_root / "inputs").mkdir()
     if docker_record is not None and canonical is not None:
         _write(execution_root / "baseline.json", canonical)
+        if continuation is not None:
+            docker_record["continuation"] = dict(continuation)
         write_execution_identity(execution_root, docker_record)
     identity = {
-        "backend": "docker" if isinstance(gateway, DockerGateway) else "injected",
+        "backend": gateway.backend if isinstance(gateway, DockerGateway) else "injected",
         "campaign_id": viewed["campaign_id"],
         "config_digest": _config_digest(campaign_root),
         "execution_kind": settings.get("execution_kind", "injected"),
@@ -714,6 +910,7 @@ def prepare_execution(
         baseline,
         data_origin=data_origin,
         gateway=gateway,
+        execution_lock=execution_lock,
     )
 
 
@@ -1175,7 +1372,7 @@ def _numbers(value: object) -> dict[str, float]:
 
 
 def _execution_problem(attempt: Mapping[str, Any]) -> str | None:
-    if attempt.get("backend") != "docker":
+    if attempt.get("backend") not in {"docker", "singularity"}:
         return None
     status_name = str(attempt.get("status", ""))
     if status_name in {"cancelled", "failed", "interrupted", "timeout"}:
@@ -1278,6 +1475,8 @@ def _freeze_docker_contract(
     baseline: Mapping[str, object],
     campaign_root: Path,
     data_origin: str,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> tuple[dict[str, object], dict[str, object]]:
     manifest = _ensure_source(gateway)
     aggregate = aggregate_source_digest(manifest)
@@ -1290,7 +1489,7 @@ def _freeze_docker_contract(
     threads = _optional_int(settings.get("threads"), 1)
     canonical = freeze_input(baseline, {}, threads)
     record: dict[str, object] = {
-        "backend": "docker",
+        "backend": gateway.backend,
         "baseline_sha256": sha256_json(canonical),
         "budget": _campaign_budget(campaign_root),
         "campaign_id": str(viewed["campaign_id"]),
@@ -1312,6 +1511,14 @@ def _freeze_docker_contract(
         "threads": threads,
         "workers": _optional_int(settings.get("workers"), 1),
     }
+    if gateway.backend == "singularity":
+        from adaptive.singularity_gateway import freeze_transport
+
+        record.update(freeze_transport(gateway))
+    if max_wall_seconds is not None:
+        record["max_wall_seconds"] = max_wall_seconds
+    if max_failed_evaluations is not None:
+        record["max_failed_evaluations"] = max_failed_evaluations
     return record, canonical
 
 
@@ -1449,6 +1656,10 @@ def plan_real_evaluator(document: Mapping[str, object], *, image_id: str) -> dic
         "--cpu-budget",
         str(resource_map.get("threads_per_evaluation", "")),
     ]
+    profile = document.get("environment_profile")
+    if isinstance(profile, Mapping) and "docker_image" in profile:
+        if resolve_docker_image(document) != image_id:
+            raise PreflightError("configured Docker image differs from the execution image")
     missing = real_evaluator_gaps(document)
     if not image_id.startswith("sha256:") or len(image_id) <= 7:
         missing.append("image identity is missing")
@@ -1475,6 +1686,9 @@ def open_evaluator_execution(
     runtime: Any,
     image_id: str,
     baseline: Mapping[str, object],
+    gateway_type: type[DockerGateway] = DockerGateway,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> AdaptiveSession:
     """Create one evaluator campaign and bind it to the existing controller."""
     plan = plan_real_evaluator(document, image_id=image_id)
@@ -1504,7 +1718,7 @@ def open_evaluator_execution(
     threads = resources.get("threads_per_evaluation")
     if not isinstance(memory, str) or isinstance(threads, bool) or not isinstance(threads, int):
         raise PreflightError("evaluator CPU and memory resources are incomplete")
-    gateway = DockerGateway(
+    gateway = gateway_type(
         runtime,
         image_id=image_id,
         campaign_id=str(normalized["campaign_id"]),
@@ -1523,6 +1737,8 @@ def open_evaluator_execution(
         baseline,
         data_origin=_execution_origin(runtime),
         gateway=gateway,
+        max_wall_seconds=max_wall_seconds,
+        max_failed_evaluations=max_failed_evaluations,
     )
 
 
@@ -1677,6 +1893,57 @@ def _timestamps(attempt: Mapping[str, Any]) -> dict[str, object]:
     return {"clock": "unknown", "completed": None, "started": None}
 
 
+def unqualified_failure_count(
+    campaign_root: Path, *, exclude: frozenset[str] = frozenset()
+) -> int:
+    """Count told failure or ineligible results. Logs and unknown daemons are not scores."""
+    from adaptive.state import read_events
+
+    if not (campaign_root / "events.jsonl").is_file():
+        return 0
+    seen: set[str] = set()
+    count = 0
+    for event in read_events(campaign_root):
+        if event.get("type") != "result":
+            continue
+        payload = event.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        body = cast(dict[str, object], payload)
+        request_id = body.get("request_id")
+        if body.get("kind") not in {"failure", "ineligible"} or not isinstance(request_id, str):
+            continue
+        if request_id in seen or request_id in exclude:
+            continue
+        seen.add(request_id)
+        count += 1
+    return count
+
+
+def _state_started_at(execution_root: Path) -> float | None:
+    path = execution_root / "state.json"
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    started = cast(dict[str, object], raw).get("started_at")
+    if isinstance(started, bool) or not isinstance(started, (int, float)):
+        return None
+    return float(started)
+
+
+def _stored_limit(execution_root: Path, key: str) -> object:
+    try:
+        identity = load_execution_identity(execution_root)
+    except DockerPaused:
+        return None
+    return identity.get(key)
+
+
 def _optional_int(value: object, default: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         return default
@@ -1686,3 +1953,19 @@ def _optional_int(value: object, default: int) -> int:
 def _write(path: Path, value: Mapping[str, object] | dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def resolve_docker_image(document: Mapping[str, object] | None = None) -> str:
+    """Resolve a new campaign's immutable image; historical defaults keep their pin."""
+    profile = document.get("environment_profile") if document is not None else None
+    if profile is None:
+        return PINNED_OPENEMS_IMAGE
+    if not isinstance(profile, Mapping):
+        raise PreflightError("environment_profile must be an object")
+    profile = cast(Mapping[str, object], profile)
+    image = profile.get("docker_image", PINNED_OPENEMS_IMAGE)
+    if not isinstance(image, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", image) is None:
+        raise PreflightError(
+            "environment_profile.docker_image must be sha256: plus 64 lowercase hex digits"
+        )
+    return image

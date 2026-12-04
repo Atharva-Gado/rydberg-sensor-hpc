@@ -9,7 +9,9 @@ or runs openEMS.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
+import math
 import subprocess
 import sys
 import time
@@ -29,11 +31,19 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     parser = argparse.ArgumentParser(
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Synthetic: demo, benchmark, report\n"
+            "Docker / Singularity: integration-doctor/run/status/resume/cancel/report\n"
+            "Offline measured data: reproduce, replay-benchmark, replay-report\n"
+            "Advanced journal API: init, ask, tell, status, reconcile\n"
+            "Start here: %(prog)s reproduce --out report/adaptive-reproduced/NEW_ID"
+        ),
         description=(
-            "Finite-pool adaptive search. "
+            "Local finite-pool adaptive search: synthetic, measured replay, and Docker. "
             "demo is a short synthetic example; "
             "benchmark --config configs/adaptive/synthetic_demo.json is the five-seed suite."
-        )
+        ),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     demo = subparsers.add_parser("demo", help="small SYNTHETIC comparison, not the five-seed suite")
@@ -84,7 +94,11 @@ def main(argv: list[str] | None = None) -> int:
         "integration-doctor",
         help="show solver and scheduler readiness without creating a run",
     )
-    doctor.add_argument("--backend", choices=("native", "docker"), default="native")
+    doctor.add_argument("--backend", choices=("native", "docker", "singularity"), default="native")
+    doctor.add_argument("--image", help="immutable sha256 image ID to inspect; no pull/build/run")
+    doctor.add_argument(
+        "--config", type=Path, help="Docker campaign JSON; inspect its image and resources"
+    )
     demo_integration = subparsers.add_parser(
         "integration-demo",
         help="ask/tell refill demo; docker uses a short fixture and does not run openEMS",
@@ -95,30 +109,158 @@ def main(argv: list[str] | None = None) -> int:
         "integration-run",
         help="run a preflighted Docker campaign with the existing controller",
     )
-    integration_run.add_argument("--backend", choices=("docker",), required=True)
+    integration_run.add_argument("--backend", choices=("docker", "singularity"), required=True)
     integration_run.add_argument("--config", type=Path, required=True)
     integration_run.add_argument("--out", type=Path, required=True)
     integration_run.add_argument("--dry-run", action="store_true")
+    integration_run.add_argument(
+        "--max-wall-seconds",
+        type=float,
+        help="campaign wall limit in seconds; resume cannot change a stored limit",
+    )
+    integration_run.add_argument(
+        "--max-failed-evaluations",
+        type=int,
+        help="stop new work after this many unqualified evaluations",
+    )
     integration_resume = subparsers.add_parser(
         "integration-resume",
         help="resume one execution until it is idle, paused, or cancelled",
     )
-    integration_resume.add_argument("--backend", choices=("docker",), required=True)
-    integration_resume.add_argument("--campaign", type=Path, required=True)
-    integration_resume.add_argument("--execution", type=Path, required=True)
+    integration_resume.add_argument("--backend", choices=("docker", "singularity"), required=True)
+    integration_resume.add_argument(
+        "--campaign", type=Path, help="frozen campaign directory; pair with --execution"
+    )
+    integration_resume.add_argument(
+        "--execution", type=Path, help="execution directory; pair with --campaign"
+    )
+    integration_resume.add_argument(
+        "--run",
+        type=Path,
+        help="run root containing campaign/ and execution/; exclusive with explicit paths",
+    )
+    integration_resume.add_argument(
+        "--max-wall-seconds",
+        type=float,
+        help="campaign wall limit in seconds; resume cannot change a stored limit",
+    )
+    integration_resume.add_argument(
+        "--max-failed-evaluations",
+        type=int,
+        help="stop new work after this many unqualified evaluations",
+    )
+    integration_continue = subparsers.add_parser(
+        "integration-continue",
+        help="continue a settled Slurm run after preemption or a failure guard stop",
+    )
+    integration_continue.add_argument("--run", type=Path, required=True)
+    previous_job = integration_continue.add_mutually_exclusive_group(required=True)
+    previous_job.add_argument("--preempted-job")
+    previous_job.add_argument("--guard-stopped-job")
+    integration_continue.add_argument("--new-failure-limit", type=int)
+    integration_continue.add_argument("--preempted-request", action="append", default=[])
+    integration_continue.add_argument("--dry-run", action="store_true")
     integration_cancel = subparsers.add_parser(
         "integration-cancel",
-        help="cancel containers that belong to one fixture execution",
+        help="cancel only containers owned by a real or fixture Docker execution",
     )
-    integration_cancel.add_argument("--backend", choices=("docker",), required=True)
-    integration_cancel.add_argument("--campaign", type=Path, required=True)
-    integration_cancel.add_argument("--execution", type=Path, required=True)
+    integration_cancel.add_argument("--backend", choices=("docker", "singularity"), required=True)
+    integration_cancel.add_argument(
+        "--campaign", type=Path, help="frozen campaign directory; pair with --execution"
+    )
+    integration_cancel.add_argument(
+        "--execution", type=Path, help="execution directory; pair with --campaign"
+    )
+    integration_cancel.add_argument(
+        "--run",
+        type=Path,
+        help="run root containing campaign/ and execution/; exclusive with explicit paths",
+    )
     integration_status = subparsers.add_parser(
         "integration-status",
         help="read campaign and attempt counts without starting work",
     )
-    integration_status.add_argument("--campaign", type=Path, required=True)
-    integration_status.add_argument("--execution", type=Path, required=True)
+    integration_status.add_argument(
+        "--campaign", type=Path, help="frozen campaign directory; pair with --execution"
+    )
+    integration_status.add_argument(
+        "--execution", type=Path, help="execution directory; pair with --campaign"
+    )
+    integration_status.add_argument(
+        "--run",
+        type=Path,
+        help="run root containing campaign/ and execution/; exclusive with explicit paths",
+    )
+    integration_report = subparsers.add_parser(
+        "integration-report",
+        help="write a read-only PRELIMINARY report for one real trial",
+    )
+    integration_report.add_argument(
+        "--campaign", type=Path, help="frozen campaign directory; pair with --execution"
+    )
+    integration_report.add_argument(
+        "--execution", type=Path, help="execution directory; pair with --campaign"
+    )
+    integration_report.add_argument(
+        "--run",
+        type=Path,
+        help="run root containing campaign/ and execution/; exclusive with explicit paths",
+    )
+    integration_report.add_argument("--out", type=Path, required=True)
+    measured = subparsers.add_parser(
+        "measured-dataset",
+        help="merge accepted openEMS runs into one measured reference table",
+    )
+    measured.add_argument("--runs", type=Path, nargs="+", required=True)
+    measured.add_argument("--out", type=Path, required=True)
+    measured.add_argument(
+        "--schema",
+        choices=("width_1d", "width_gap_2d"),
+        default="width_1d",
+        help="width_1d keeps the nine-point table; width_gap_2d builds the fifteen-point table",
+    )
+    replay = subparsers.add_parser(
+        "replay-benchmark",
+        help="replay three policies on the measured table without a solver",
+    )
+    replay.add_argument("--dataset", type=Path, required=True)
+    replay.add_argument("--out", type=Path, required=True)
+    replay.add_argument(
+        "--collection-metadata", type=Path, help="optional dataset-digest-bound collection facts"
+    )
+    replay_report = subparsers.add_parser(
+        "replay-report",
+        help="write the offline measured-grid comparison report",
+    )
+    replay_report.add_argument("study", type=Path)
+    replay_report.add_argument("--out", type=Path, required=True)
+    replay_report.add_argument(
+        "--collection-metadata", type=Path, help="optional dataset-digest-bound collection facts"
+    )
+    reproduce = subparsers.add_parser(
+        "reproduce", help="one-command measured-data replay and full report; no Docker or solver"
+    )
+    reproduce.add_argument(
+        "--dataset",
+        type=Path,
+        help="measured dataset.json; default is the bundled fifteen-point table",
+    )
+    reproduce.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="new directory for study/ and report/; never overwritten",
+    )
+    reproduce.add_argument(
+        "--collection-metadata",
+        type=Path,
+        help="optional collection facts; defaults beside dataset.json",
+    )
+    reproduce.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="validate inputs only; no directory, GP fit or external runtime",
+    )
     smoke = subparsers.add_parser(
         "integration-smoke",
         help="one real baseline evaluation; it stops when the solver is unavailable",
@@ -126,7 +268,124 @@ def main(argv: list[str] | None = None) -> int:
     smoke.add_argument("--baseline", type=Path, required=True)
     smoke.add_argument("--output", type=Path, required=True)
     smoke.add_argument("--execution-mode", choices=("local", "slurm"), required=True)
+    examples = {
+        "reproduce": "reproduce --out report/adaptive-reproduced/NEW_ID",
+        "integration-run": (
+            "integration-run --backend docker --config "
+            "configs/adaptive/docker_handoff.example.json --out "
+            "runs/adaptive-docker/NEW_ID --dry-run"
+        ),
+        "integration-doctor": (
+            "integration-doctor --backend docker --config "
+            "configs/adaptive/docker_handoff.example.json"
+        ),
+        "integration-status": "integration-status --run runs/adaptive-docker/NEW_ID",
+        "integration-resume": (
+            "integration-resume --backend docker --run runs/adaptive-docker/NEW_ID"
+        ),
+        "integration-cancel": (
+            "integration-cancel --backend docker --run runs/adaptive-docker/NEW_ID"
+        ),
+        "integration-report": (
+            "integration-report --run runs/adaptive-docker/NEW_ID --out "
+            "report/adaptive-trial/NEW_ID"
+        ),
+        "replay-report": "replay-report STUDY_DIR --out report/adaptive-comparison/NEW_ID",
+        "replay-benchmark": (
+            "replay-benchmark --dataset DATASET.json --out analysis/adaptive/NEW_ID"
+        ),
+        "measured-dataset": (
+            "measured-dataset --schema width_gap_2d --runs RUN1 RUN2 --out "
+            "results/adaptive-measured-grid/NEW_ID"
+        ),
+        "demo": "demo --out analysis/adaptive/synthetic-demo-NEW_ID",
+        "report": "report SYNTHETIC_STUDY --out report/synthetic-NEW_ID",
+        "status": "status --campaign CAMPAIGN_DIR",
+        "openems-execute": (
+            "integration-run --backend docker --config CONFIG.json --out RUN_ROOT --dry-run"
+        ),
+    }
+    for name, example in examples.items():
+        command = subparsers.choices[name]
+        command.formatter_class = argparse.RawDescriptionHelpFormatter
+        command.epilog = (
+            "Example (from the repository root):\n  .venv/bin/python scripts/adaptive_search.py "
+            + example
+        )
+    descriptions = {
+        "integration-doctor": "Inspect the configured immutable Docker image and engine "
+        "resources only. "
+        "No pull, build, diagnostic container or solver is started.",
+        "integration-status": "Read accepted/failed/pending journal counts and "
+        "attempt/bridge status. "
+        "No Docker access, ask, tell or solver; best score comes only from accepted events.",
+        "integration-resume": "Resume the original controller using frozen image, origin, "
+        "inputs and limits. "
+        "May start authorized solver work; stored wall/failure limits cannot change.",
+        "integration-cancel": "Cancel only containers owned by this real or fixture execution. "
+        "No new solver; unknown daemon/log/cleanup states remain unconfirmed.",
+        "integration-report": "Read one campaign/execution and write a new preliminary report. "
+        "No ask/tell, model fit or solver; historical records stay unchanged.",
+        "replay-benchmark": "Run offline measured-table ask/tell for three policies and all "
+        "declared seeds. "
+        "No Docker or solver; validates dataset digest and seed 0 order/utilities.",
+        "replay-report": "Rebuild a measured comparison from stored traces, without "
+        "refitting a GP or running a solver. "
+        "Collection metadata is explicit or beside the study; wrong digests are rejected.",
+        "measured-dataset": "Strictly validate and merge accepted real source evidence into "
+        "a new finite table. "
+        "Does not run a solver or fill missing/duplicate coordinates.",
+        "demo": "Short SYNTHETIC example with a local sleep demonstration. No openEMS or "
+        "remote submission.",
+        "report": "Rebuild a synthetic study's tables/plots from recorded journals. No "
+        "solver is launched.",
+    }
+    for name, description in descriptions.items():
+        subparsers.choices[name].description = description
+    subparsers.choices["integration-run"].description = (
+        "Runs real openEMS only after approval and real_execution_enabled=true.\n"
+        "--dry-run creates nothing and does not contact Docker. Time limits are seconds;\n"
+        "resources in CONFIG set CPU threads, worker count and memory per evaluation."
+    )
+    subparsers.choices["reproduce"].description = (
+        "Rebuild three policies x twenty seeds, budget 6, four shared warmup points.\n"
+        "Uses only the measured table; needs no raw runs, Docker, Octave or openEMS.\n"
+        "Creates study/ and report/ in a NEW output root. Seed 0 remains a mandatory gate."
+    )
+    for name in ("integration-doctor", "integration-run"):
+        subparsers.choices[name].add_argument(
+            "--profile", type=Path, help="Singularity host profile JSON; required for new runs"
+        )
+    for name in ("integration-status", "integration-report"):
+        subparsers.choices[name].add_argument(
+            "--backend", choices=("docker", "singularity"),
+            help="optional assertion against the stored execution backend"
+        )
     args = parser.parse_args(argv)
+    if args.command in {
+        "integration-resume",
+        "integration-cancel",
+        "integration-status",
+        "integration-report",
+    }:
+        if args.run is not None:
+            if args.campaign is not None or args.execution is not None:
+                parser.error(
+                    "--run cannot be mixed with --campaign/--execution; nothing was changed"
+                )
+            args.campaign, args.execution = args.run / "campaign", args.run / "execution"
+        elif args.campaign is None or args.execution is None:
+            parser.error(
+                "supply --run RUN_ROOT or both --campaign and --execution; nothing was changed"
+            )
+    if (
+        args.command == "integration-doctor"
+        and args.backend == "native"
+        and (args.image or args.config)
+    ):
+        parser.error("--image/--config require --backend docker or singularity")
+    if args.command == "integration-doctor" and args.backend == "singularity" and args.image:
+        parser.error("Singularity uses SIF path/digest in --profile, not --image")
     try:
         return _dispatch(args)
     except Exception as exc:
@@ -157,26 +416,73 @@ def _dispatch(args: argparse.Namespace) -> int:
             return _reconcile(args.campaign, args.request_id, args.action, args.reason)
         if args.command == "openems-plan":
             return _openems_plan(args.baseline, args.geometry, args.work_dir, args.timeout_seconds)
+        if (args.command in {"integration-doctor", "integration-run"}
+                and args.backend == "singularity"):
+            from adaptive.singularity_cli import prepare_or_run
+
+            if args.command == "integration-run":
+                problem = _limit_arguments(args.max_wall_seconds, args.max_failed_evaluations)
+                if problem:
+                    raise PreflightError(problem)
+            return prepare_or_run(args, _drive)
+        if args.command == "integration-continue":
+            from adaptive.singularity_recovery import recover
+
+            return recover(args, _drive)
+        if (
+            args.command in {"integration-resume", "integration-cancel", "integration-status"}
+            and args.run is not None
+            and (args.run / "epochs").exists()
+        ):
+            from adaptive.execution_epochs import execution_epochs
+
+            args.execution = execution_epochs(args.run)[-1]
+        if (args.command in {"integration-resume", "integration-cancel"}
+                or (args.command in {"integration-status", "integration-report"}
+                    and args.backend is not None)):
+            recorded_backend = _identity_document(args.execution).get("backend", "docker")
+            if args.backend != recorded_backend:
+                raise PreflightError("requested backend differs from frozen execution")
         if args.command == "integration-doctor":
-            return _integration_doctor(args.backend)
+            return _integration_doctor(str(args.backend), image=args.image, config=args.config)
         if args.command == "integration-demo":
-            return _integration_demo(args.out, args.backend)
+            return _integration_demo(args.out, str(args.backend))
         if args.command == "integration-run":
-            return _integration_run(args.config, args.out, args.dry_run)
+            return _integration_run(
+                args.config,
+                args.out,
+                args.dry_run,
+                max_wall_seconds=args.max_wall_seconds,
+                max_failed_evaluations=args.max_failed_evaluations,
+            )
         if args.command == "integration-resume":
-            return _integration_resume(args.campaign, args.execution)
+            return _integration_resume(
+                args.campaign,
+                args.execution,
+                max_wall_seconds=args.max_wall_seconds,
+                max_failed_evaluations=args.max_failed_evaluations,
+            )
         if args.command == "integration-cancel":
             return _integration_cancel(args.campaign, args.execution)
         if args.command == "integration-status":
             return _integration_status(args.campaign, args.execution)
+        if args.command == "integration-report":
+            return _integration_report(args.campaign, args.execution, args.out)
+        if args.command == "measured-dataset":
+            return _measured_dataset(args.runs, args.out, schema=args.schema)
+        if args.command == "replay-benchmark":
+            return _replay_benchmark(args.dataset, args.out, args.collection_metadata)
+        if args.command == "replay-report":
+            return _replay_report(args.study, args.out, args.collection_metadata)
+        if args.command == "reproduce":
+            return _reproduce(args.dataset, args.out, args.dry_run, args.collection_metadata)
         if args.command == "integration-smoke":
             return _integration_smoke(args.baseline, args.output, args.execution_mode)
         if args.command == "openems-execute":
             print(
-                "openems-execute is disabled. Real openEMS, SSH, and CHTC submission "
-                "are outside this release. Use openems-plan to inspect commands. "
-                "TODO(Atharva/Chenchen): enable this only on a compute node after "
-                "the container, convergence checks, and approved bounds exist.",
+                "openems-execute is a disabled legacy entry. Use integration-run --backend docker "
+                "--config CONFIG.json --out RUN_ROOT --dry-run for the current Docker workflow. "
+                "CHTC/Apptainer submission is not implemented.",
                 file=sys.stderr,
             )
             return 2
@@ -189,31 +495,98 @@ def _dispatch(args: argparse.Namespace) -> int:
     return 2
 
 
-def _integration_doctor(backend: str = "native") -> int:
-    if backend == "docker":
-        from adaptive.docker_gateway import real_runtime
+def _integration_doctor(
+    backend: str = "native",
+    *,
+    image: str | None = None,
+    config: Path | None = None,
+) -> int:
+    if backend != "docker":
+        from adaptive.scheduler_loop import environment_report
 
-        docker = real_runtime()
-        try:
-            image = docker.image("rydberg-openems:arm64")
-            resources = docker.engine_resources()
-        except (OSError, RuntimeError, json.JSONDecodeError) as exc:
-            print(f"docker doctor failed: {exc}", file=sys.stderr)
-            return 2
-        print(json.dumps({
-            "architecture": image.get("Architecture"),
-            "backend": "docker",
-            "diagnostic_container": False,
-            "engine": resources,
-            "image_id": image.get("Id"),
-            "physically_validated": 0,
-            "solver_started": False,
-        }, indent=2, sort_keys=True))
-        return 0 if image.get("Architecture") == "arm64" else 2
-    from adaptive.scheduler_loop import environment_report
+        print(json.dumps(environment_report(), indent=2, sort_keys=True))
+        return 0
+    from adaptive.errors import PreflightError
+    from adaptive.scheduler_loop import resolve_docker_image
+    from adaptive.state import memory_bytes, normalize_config
 
-    print(json.dumps(environment_report(), indent=2, sort_keys=True))
-    return 0
+    document = cast(dict[str, object], json.loads(config.read_text())) if config else {}
+    requested = resolve_docker_image(document)
+    if image is not None:
+        explicit = resolve_docker_image({"environment_profile": {"docker_image": image}})
+        if config is not None and explicit != requested:
+            raise PreflightError(
+                "--image differs from environment_profile.docker_image in --config"
+            )
+        requested = explicit
+    runtime = _docker_runtime()
+    if runtime is None:
+        return 2
+    try:
+        if config is not None:
+            normalize_config(document)
+        inspected = runtime.image(requested)
+        engine = runtime.engine_resources()
+        resources = cast(dict[str, object], document.get("resources", {}))
+        workers = int(str(resources.get("workers", 1)))
+        threads = int(str(resources.get("threads_per_evaluation", 2)))
+        memory = str(resources.get("memory", "4g"))
+        needed_cpu, needed_memory = workers * threads, workers * memory_bytes(memory)
+        problems: list[str] = []
+        if inspected.get("Id") != requested:
+            problems.append("inspected image ID differs from requested immutable ID")
+        if inspected.get("Os") != "linux":
+            problems.append("image OS is not linux")
+        if int(str(engine.get("cpus", 0))) < max(
+            needed_cpu, int(str(resources.get("cpu_budget", needed_cpu)))
+        ):
+            problems.append("CPU demand exceeds Docker engine capacity")
+        if int(str(engine.get("memory_bytes", 0))) < needed_memory:
+            problems.append("memory demand exceeds Docker engine capacity")
+        if "memory_budget" in resources and needed_memory > memory_bytes(
+            str(resources["memory_budget"])
+        ):
+            problems.append("workers exceed configured memory_budget")
+        print(
+            json.dumps(
+                {
+                    "backend": "docker",
+                    "image_id": requested,
+                    "image_os": inspected.get("Os"),
+                    "architecture": inspected.get("Architecture"),
+                    "host_os": sys.platform,
+                    "engine": engine,
+                    "requirements": {
+                        "workers": workers,
+                        "threads_per_case": threads,
+                        "memory_per_case": memory,
+                        "total_cpus": needed_cpu,
+                        "total_memory_bytes": needed_memory,
+                    },
+                    "available": not problems,
+                    "limitations": problems,
+                    "execution_validation": (
+                        "inspect only; historical real verification is local ARM64, one worker"
+                    ),
+                    "physically_validated": False,
+                    "real_execution_enabled": cast(
+                        dict[str, object], document.get("environment_profile", {})
+                    ).get("real_execution_enabled", False),
+                    "diagnostic_container": False,
+                    "solver_started": False,
+                    "next_command": (
+                        "integration-run --backend docker "
+                        "--config CONFIG.json --out RUN_ROOT --dry-run"
+                    ),
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return 2 if problems else 0
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"docker doctor failed (inspect only): {exc}", file=sys.stderr)
+        return 2
 
 
 def _integration_demo(out: Path, backend: str = "injected") -> int:
@@ -256,19 +629,26 @@ def _integration_run(
     out: Path,
     dry_run: bool,
     runtime: Any | None = None,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> int:
     raw = json.loads(config.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         print("config is not an object", file=sys.stderr)
         return 2
     document = cast(dict[str, object], raw)
+    limit_problem = _limit_arguments(max_wall_seconds, max_failed_evaluations)
+    if limit_problem is not None:
+        print(limit_problem, file=sys.stderr)
+        return 2
     from adaptive.scheduler_loop import (
-        PINNED_OPENEMS_IMAGE,
         open_evaluator_execution,
         plan_real_evaluator,
+        resolve_docker_image,
     )
 
-    plan = plan_real_evaluator(document, image_id=PINNED_OPENEMS_IMAGE)
+    image_id = resolve_docker_image(document)
+    plan = plan_real_evaluator(document, image_id=image_id)
     missing = plan["missing"]
     if missing:
         _print_not_started(dry_run, missing)
@@ -276,7 +656,13 @@ def _integration_run(
             print("output exists; nothing was written or started", file=sys.stderr)
         return 2
     if dry_run:
-        print(json.dumps(plan, indent=2, sort_keys=True))
+        from adaptive.trial_report import preview_trial
+
+        shown = dict(plan)
+        shown["max_failed_evaluations"] = max_failed_evaluations
+        shown["max_wall_seconds"] = max_wall_seconds
+        shown["trial"] = preview_trial(document)
+        print(json.dumps(shown, indent=2, sort_keys=True))
         if out.exists():
             print("output exists; nothing was written or started", file=sys.stderr)
             return 2
@@ -304,7 +690,13 @@ def _integration_run(
         print("output exists; nothing was written or started", file=sys.stderr)
         return 2
     session = open_evaluator_execution(
-        out, document, runtime=runtime, image_id=PINNED_OPENEMS_IMAGE, baseline=baseline
+        out,
+        document,
+        runtime=runtime,
+        image_id=image_id,
+        baseline=baseline,
+        max_wall_seconds=max_wall_seconds,
+        max_failed_evaluations=max_failed_evaluations,
     )
     return _drive(session)
 
@@ -335,15 +727,27 @@ def _integration_status(campaign: Path, execution: Path) -> int:
     from adaptive.scheduler_loop import recorded_execution_status
 
     recorded = recorded_execution_status(execution)
-    print(json.dumps({
-        "attempts": counts,
-        "campaign": str(campaign),
-        "data_origin": recorded["data_origin"],
-        "execution": str(execution),
-        "phases": phases,
-        "physically_validated": recorded["physically_validated"],
-        "solver_ran": recorded["solver_ran"],
-    }, indent=2, sort_keys=True))
+    print(
+        json.dumps(
+            {
+                "search": _journal_summary(campaign),
+                "results": str(execution / "cases"),
+                "next_command": (
+                    f"integration-report --campaign {campaign} "
+                    f"--execution {execution} --out NEW_REPORT"
+                ),
+                "attempts": counts,
+                "campaign": str(campaign),
+                "data_origin": recorded["data_origin"],
+                "execution": str(execution),
+                "phases": phases,
+                "physically_validated": recorded["physically_validated"],
+                "solver_ran": recorded["solver_ran"],
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
     return 0
 
 
@@ -418,7 +822,15 @@ def _drive(session: Any) -> int:
     paused = False
     reason = ""
     try:
-        code = int(session.controller.run(session))
+        try:
+            code = int(session.controller.run(session))
+        except IndexError:
+            if not session.paused:
+                raise
+            code = 2
+            results = execution / "results.csv"
+            if not results.exists():
+                results.write_text("case_id,status\n", encoding="utf-8")
         paused = bool(session.paused)
         reason = str(session.pause_reason)
     finally:
@@ -426,6 +838,11 @@ def _drive(session: Any) -> int:
     recorded = recorded_execution_status(execution)
     recorded["containers_started"] = any(execution.glob("cases/*/attempt-*/dispatch.json"))
     recorded["paused"] = paused
+    recorded["search"] = _journal_summary(session.campaign_root)
+    recorded["results"] = str(execution / "cases")
+    recorded["next_command"] = (
+        f"integration-status --campaign {session.campaign_root} --execution {execution}"
+    )
     if paused:
         recorded["pause_reason"] = reason
         print(reason, file=sys.stderr)
@@ -440,6 +857,86 @@ def _recorded_flag(execution: Path) -> bool:
 
     flag = recorded_execution_status(execution).get("solver_ran")
     return flag is True
+
+
+def _measured_dataset(runs: list[Path], out: Path, schema: str = "width_1d") -> int:
+    from adaptive.measured_study import build_measured_dataset
+
+    try:
+        build_measured_dataset(runs, out, repo_root=Path.cwd(), schema=schema)
+    except FileExistsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+def _replay_benchmark(dataset: Path, out: Path, metadata: Path | None = None) -> int:
+    from adaptive.measured_study import replay_measured_benchmark
+
+    try:
+        replay_measured_benchmark(dataset, out, collection_metadata=metadata)
+    except FileExistsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+def _replay_report(study: Path, out: Path, metadata: Path | None = None) -> int:
+    from adaptive.measured_study import write_replay_report
+
+    try:
+        write_replay_report(study, out, collection_metadata=metadata)
+    except FileExistsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+def _integration_report(campaign: Path, execution: Path, out: Path) -> int:
+    from adaptive.trial_report import write_trial_report
+
+    try:
+        write_trial_report(campaign, execution, out)
+    except FileExistsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(out)
+    return 0
+
+
+def _limit_arguments(wall: float | None, failed: int | None) -> str | None:
+    invalid_wall = wall is not None and (
+        isinstance(wall, bool) or wall < 0 or wall != wall or wall == float("inf")
+    )
+    if invalid_wall:
+        return "max-wall-seconds must be a finite number of seconds >= 0"
+    if failed is not None and (isinstance(failed, bool) or failed < 1):
+        return "max-failed-evaluations must be an integer >= 1"
+    return None
+
+
+def _resume_limit_problem(
+    execution: Path,
+    wall: float | None,
+    failed: int | None,
+) -> str | None:
+    if wall is None and failed is None:
+        return None
+    identity = _identity_document(execution)
+    if wall is not None:
+        stored = identity.get("max_wall_seconds")
+        if (
+            isinstance(stored, bool)
+            or not isinstance(stored, (int, float))
+            or float(stored) != float(wall)
+        ):
+            return "resume cannot change the stored max_wall_seconds"
+    if failed is not None and identity.get("max_failed_evaluations") != failed:
+        return "resume cannot change the stored max_failed_evaluations"
+    return None
 
 
 def _mode_problem(
@@ -505,6 +1002,9 @@ def _stored_origin(execution: Path) -> str:
 def _load_fixture_gateway(
     execution: Path,
     runtime: Any | None = None,
+    *,
+    cancel_only: bool = False,
+    campaign: Path | None = None,
 ) -> tuple[Any, dict[str, object]]:
     from adaptive.docker_gateway import (
         DockerGateway,
@@ -544,8 +1044,22 @@ def _load_fixture_gateway(
         memory = "256m"
     omp = identity.get("omp_threads")
     omp_threads = omp if isinstance(omp, int) and not isinstance(omp, bool) and omp >= 1 else 1
+    gateway_type = DockerGateway
+    if identity.get("backend") == "singularity":
+        from adaptive.singularity_gateway import SingularityGateway, SingularityRuntime
+
+        gateway_type = SingularityGateway
+        profile = cast(dict[str, object], identity["singularity_profile"])
+        campaign_config = _campaign_document(campaign or execution.parent / "campaign")
+        if campaign_config is None:
+            raise RuntimeError("frozen campaign is missing")
+        resources = cast(dict[str, object], campaign_config["resources"])
+        runtime = (
+            runtime if runtime is not None
+            else SingularityRuntime(execution, profile, resources, cancel_only=cancel_only)
+        )
     attached = runtime if runtime is not None else real_runtime()
-    gateway = DockerGateway(
+    gateway = gateway_type(
         attached,
         image_id=image_id,
         campaign_id=campaign_id,
@@ -609,14 +1123,22 @@ def _integration_resume(
     campaign: Path,
     execution: Path,
     runtime: Any | None = None,
+    max_wall_seconds: float | None = None,
+    max_failed_evaluations: int | None = None,
 ) -> int:
     from adaptive.scheduler_loop import reopen_execution
 
-    if runtime is None:
+    refusal = _resume_limit_problem(execution, max_wall_seconds, max_failed_evaluations)
+    if refusal is not None:
+        print(refusal, file=sys.stderr)
+        return 2
+    if runtime is None and _identity_document(execution).get("backend", "docker") == "docker":
         runtime = _docker_runtime()
         if runtime is None:
             return 2
-    gateway, _state = _load_fixture_gateway(execution, runtime)
+    gateway, _state = _load_fixture_gateway(execution, runtime, campaign=campaign)
+    if runtime is None:
+        runtime = gateway.docker
     mode_problem = _mode_problem(
         runtime,
         _campaign_document(campaign),
@@ -644,11 +1166,15 @@ def _integration_cancel(
 ) -> int:
     from adaptive.scheduler_loop import reopen_execution
 
-    if runtime is None:
+    if runtime is None and _identity_document(execution).get("backend", "docker") == "docker":
         runtime = _docker_runtime()
         if runtime is None:
             return 2
-    gateway, _state = _load_fixture_gateway(execution, runtime)
+    gateway, _state = _load_fixture_gateway(
+        execution, runtime, cancel_only=True, campaign=campaign
+    )
+    if runtime is None:
+        runtime = gateway.docker
     baseline = _stored_baseline(execution)
     session = reopen_execution(
         campaign,
@@ -850,6 +1376,115 @@ def _unique_dir(root: Path, prefix: str) -> Path:
         candidate = root / f"{prefix}-{stamp}-{suffix}"
         suffix += 1
     return candidate
+
+
+def _journal_summary(campaign: Path) -> dict[str, object]:
+    from adaptive.state import journal_view, read_events
+
+    viewed = journal_view(campaign)
+    values: list[float] = []
+    if viewed.get("integrity_error") is None:
+        for event in read_events(campaign):
+            payload = event.get("payload")
+            if event.get("type") == "result" and isinstance(payload, dict):
+                body = cast(dict[str, object], payload)
+                value = body.get("objective_value")
+                if (
+                    body.get("kind") == "accept"
+                    and isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                    and math.isfinite(value)
+                ):
+                    values.append(float(value))
+    return {
+        "accepted": viewed["accepted"],
+        "failed": viewed["failed_or_ineligible"],
+        "pending": viewed["pending"],
+        "best_objective": max(values) if values else None,
+        "integrity_error": viewed.get("integrity_error"),
+    }
+
+def _reproduce(dataset: Path | None, out: Path, dry_run: bool, metadata: Path | None) -> int:
+    from adaptive.errors import CampaignError
+    from adaptive.measured_study import (
+        load_collection_metadata,
+        load_dataset,
+        replay_measured_benchmark,
+        write_replay_report,
+    )
+    from adaptive.serialize import read_json, write_json
+
+    dataset = (
+        dataset
+        if dataset is not None
+        else Path(__file__).resolve().parents[1]
+        / ("results/adaptive-measured-grid/20261125T074507-2d-remaining7/dataset.json")
+    )
+    if out.exists():
+        raise FileExistsError(f"{out} already exists; choose a new --out")
+    document = load_dataset(dataset)
+    load_collection_metadata(document, metadata, beside=dataset.parent)
+    if dry_run:
+        print(
+            json.dumps(
+                {
+                    "status": "dry_run",
+                    "dataset": str(dataset),
+                    "label": document["label"],
+                    "out": str(out),
+                    "solver_calls": 0,
+                    "gp_fitted": False,
+                    "next_command": f"reproduce --out {out}",
+                },
+                indent=2,
+            )
+        )
+        return 0
+    out.mkdir(parents=True)
+    try:
+        study = replay_measured_benchmark(dataset, out / "study", collection_metadata=metadata)
+        manifest = cast(dict[str, object], read_json(study / "manifest.json"))
+        expected = 3 * len(cast(list[object], manifest["seeds"]))
+        if (
+            manifest["complete_campaigns"] != expected
+            or manifest["logical_evaluations"] != expected * 6
+            or manifest["real_solver_calls"] != 0
+            or manifest["incomplete_campaigns"] != 0
+        ):
+            write_json(
+                out / "reproduce_status.json", {"status": "incomplete", "manifest": manifest}
+            )
+            raise CampaignError(
+                "reproduce incomplete; partial study retained, no primary comparison published"
+            )
+        report = write_replay_report(study, out / "report")
+    except Exception as exc:
+        write_json(
+            out / "reproduce_status.json",
+            {"status": "gate_failed_or_incomplete", "reason": str(exc)},
+        )
+        raise
+    with (report / "summary.csv").open(newline="", encoding="utf-8") as stream:
+        summary = list(csv.DictReader(stream))
+    print(
+        json.dumps(
+            {
+                "status": "complete",
+                "label": document["label"],
+                "physically_validated": False,
+                "solver_calls": 0,
+                "complete_campaigns": manifest["complete_campaigns"],
+                "excluded_campaigns": manifest["incomplete_campaigns"],
+                "summary": summary,
+                "study": str(study),
+                "report": str(report / "report.md"),
+                "csv": [str(report / name) for name in ("summary.csv", "per_seed.csv")],
+                "figures": [str(path) for path in sorted(report.glob("*.png"))],
+            },
+            indent=2,
+        )
+    )
+    return 0
 
 
 if __name__ == "__main__":

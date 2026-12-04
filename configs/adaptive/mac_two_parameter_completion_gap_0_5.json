@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "campaign_id": "mac-two-parameter-completion-gap-0.5",
+  "policy": "sobol_fixed",
+  "seed": 0,
+  "budget": 3,
+  "concurrency": 1,
+  "warmup": 1,
+  "pool_size": 3,
+  "evaluator": "openems",
+  "approved": true,
+  "allow_preliminary_optimization": true,
+  "data_class": "OPENEMS_PRELIMINARY",
+  "objective_name": "mean_field_enhancement",
+  "objective_definition": "Maximize mean_field_enhancement from each candidate's own matched reference and silicon evaluations. This is a bounded preliminary integration trial, not physical validation.",
+  "on_model_error": "pause",
+  "domain": {
+    "approved": true,
+    "variables": [
+      {
+        "name": "rail_width_mm",
+        "lower": 2.0,
+        "upper": 2.4,
+        "allowed": [2.0, 2.1, 2.3],
+        "unit": "mm"
+      },
+      {
+        "name": "slot_gap_mm",
+        "lower": 0.5,
+        "upper": 0.75,
+        "allowed": [0.5],
+        "unit": "mm"
+      }
+    ]
+  },
+  "bo": {
+    "mc_samples": 128,
+    "chunk_size": 128,
+    "fit_maxiter": 100,
+    "torch_threads": 1
+  },
+  "resources": {
+    "threads_per_evaluation": 2,
+    "timeout_seconds": 7200,
+    "workers": 1,
+    "cpu_budget": 2,
+    "memory": "4g",
+    "memory_budget": "4g",
+    "reference_timeout_seconds": 1800,
+    "silicon_timeout_seconds": 5400,
+    "case_timeout_seconds": 7200
+  },
+  "baseline_config": "configs/adaptive/mac_two_parameter_pilot_baseline.json",
+  "environment_profile": {"real_execution_enabled": true},
+  "notes": "這是探索用範圍，未經 Nick/Jackson 核定，不構成物理驗證。 Fixed sobol collection for the missing gap=0.5 mm pairs only. Approval flags authorize this preliminary completion round only."
+}

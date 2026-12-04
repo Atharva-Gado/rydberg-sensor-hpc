@@ -48,6 +48,7 @@ class DockerRuntime(Protocol):
 class DockerGateway:
     """One container per attempt. The campaign controller decides when to ask."""
 
+    backend = "docker"
     binding = "docker_quota"
 
     def __init__(
@@ -171,7 +172,7 @@ class DockerGateway:
         _write_json(
             directory / "attempt.json",
             {
-                "backend": "docker",
+                "backend": self.backend,
                 "container_exit": None,
                 "container_id": container_id,
                 "container_name": name,
@@ -187,7 +188,7 @@ class DockerGateway:
         self.starts += 1
         self._seen[task_id] = "running"
         return {
-            "backend": "docker",
+            "backend": self.backend,
             "container_id": container_id,
             "container_name": name,
             "memory": self.memory,
@@ -275,7 +276,7 @@ class DockerGateway:
             return "unknown"
         try:
             identity = load_execution_identity(directory.parents[2])
-            self._require_gateway_matches(identity)
+            self._require_cancel_identity(identity)
             input_sha = frozen_input_sha(directory.parents[2], str(task.get("id", "")))
         except DockerPaused:
             self._seen[str(task.get("id", ""))] = "unknown"
@@ -286,7 +287,11 @@ class DockerGateway:
         except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, RuntimeError):
             self._seen[str(task.get("id", ""))] = "unknown"
             return "unknown"
-        if not any(_same_id(container_id, item.get("id")) for item in found):
+        if self.backend == "singularity":
+            owned = len(found) == 1 and found[0].get("id") == container_id
+        else:
+            owned = any(_same_id(container_id, item.get("id")) for item in found)
+        if not owned:
             self._seen[str(task.get("id", ""))] = "unknown"
             return "unknown"
         _write_json(directory / "cancel_requested", {"container_id": container_id})
@@ -304,6 +309,9 @@ class DockerGateway:
     def release_slow(self) -> None:
         if self.slow_directory is not None:
             (self.slow_directory / "release").write_text("release\n", encoding="utf-8")
+
+    def _require_cancel_identity(self, identity: Mapping[str, Any]) -> None:
+        self._require_gateway_matches(identity)
 
     def _require_gateway_matches(self, identity: Mapping[str, Any]) -> None:
         if identity.get("image_id") != self.image_id:
@@ -531,7 +539,7 @@ class DockerGateway:
             self.crash_after_cleanup = False
             raise RuntimeError("injected crash after cleanup ack")
         _write_json(directory / "attempt.json", {
-            "backend": "docker",
+            "backend": self.backend,
             "cleanup_complete": cleanup_complete,
             "cleanup_status": cleanup["cleanup_status"],
             "container_exit": exit_code if type(exit_code) is int else None,
@@ -566,7 +574,7 @@ class DockerGateway:
     ) -> str:
         """Keep the exited container until its logs are durable. Do not tell."""
         _write_json(directory / "attempt.json", {
-            "backend": "docker",
+            "backend": self.backend,
             "cleanup_complete": False,
             "cleanup_status": "pending",
             "container_exit": exit_code if type(exit_code) is int else None,

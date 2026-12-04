@@ -1,65 +1,116 @@
-# Adaptive search and the campaign scheduler
+# Adaptive search and the campaign executor
 
-This branch joins the synthetic adaptive controller with the existing fixed-workload campaign executor. The join is a real merge. The adaptive package still owns proposals. The campaign controller still owns workers. `evaluate_slot.py` still owns the solver.
+The local high-level Docker closed loop is implemented: accepted openEMS
+reference/silicon results feed ask/tell, GP/qLogNEI and the next candidate.
+Real Docker verification now includes two-worker BO and fixed-Sobol campaigns,
+each with 24 attempts. BO's best accepted score is 7.209920 vs 6.607536 for Sobol
+in one paired seed. This is a score comparison, not a clean scaling benchmark.
+The historical fifteen-point measured comparison remains separate; BO did not
+win on that table. See ADAPTIVE_SEARCH.md for the final case-study handoff.
 
-## Who owns what
+## Ownership and persistence
 
-| Piece | Owner | Does not do |
-| --- | --- | --- |
-| `ask`, `tell`, pending reservations, the GP, and the evaluation budget | `optimization/adaptive/` | Launch processes or assign CPUs |
-| Worker slots, launch, poll, durable task state, and result export | `scripts/campaign.py` | Choose the next geometry or score a result |
-| The Octave/openEMS invocation | `scripts/evaluate_slot.py` | Decide whether a score may train the model |
-| Request identity, frozen input, one-time tell, refill, and restart | `optimization/adaptive/scheduler_loop.py` and `evaluator_bridge.py` | Start a second process pool |
+| Component | Responsibility |
+| --- | --- |
+| `optimization/adaptive/` ask/tell | Candidate choice, journal, GP, pending points and issued-attempt budget |
+| `scripts/campaign.py` | Existing worker slots, launch/poll, durable attempt state and exports |
+| `scheduler_loop.py` / `evaluator_bridge.py` | Freeze inputs, join request to attempt, parse result, one-time tell and restart |
+| `docker_gateway.py` | Container identity, observation, logs and ownership-scoped cleanup |
+| `evaluate_slot.py` | Sequential matched reference/silicon solver and field extraction |
 
-There is one executor loop. Adaptive mode passes a starter into `Controller.launch`. A fixed serial, batch, or dynamic campaign leaves that starter empty and keeps the original worker command. Docker mode uses that same starter. A fixture container runs `docker_fixture_eval.py`. An evaluator campaign runs `evaluate_slot.py` from a frozen source manifest through that same controller. The command is available when the campaign passes the existing preflight. `integration-run` and `integration-resume` then call `Controller.run` until the budget is complete, the campaign pauses, or the process is cancelled. Dry-run and a failed preflight do not call the Docker runtime. A failed log collection keeps that container and does not accept the score; resume retries the same container. The unapproved draft still fails preflight. An injected runtime does not start openEMS. A runtime that declares `executes_solver` starts an evaluator only when `environment_profile.real_execution_enabled` is true. A software runtime may still exercise that controller while the flag is false. Resume refuses a new evaluator dispatch when the persisted origin does not match that runtime. Fixture transport, status, and cancel of an owned container stay available.
+There is one executor loop, not another dispatcher or process pool. Adaptive
+Docker mode supplies a starter to `Controller.launch`. Native fixed-workload
+serial/batch/dynamic mode keeps its existing worker command; its scheduling
+speedups are not evidence of adaptive search quality. Euler FAKE and `slurm/`
+remain optional development tools, not prerequisites for Docker search.
 
-## Preliminary search versus a validated campaign
+Run roots contain `campaign/` (config, pool, events, provenance) and `execution/`
+(identity, frozen baseline/inputs, bridge, source snapshot, cases and logs).
+The GP runs on the host; each container runs one evaluator from the frozen
+pipeline. Raw `runs/` are not needed to replay the small measured table.
 
-`OPENEMS_VALIDATED` still refuses a preliminary result. Nothing in this branch marks a result `optimization_ready` or `physically_validated`.
+## Preliminary acceptance and failure
 
-`OPENEMS_PRELIMINARY` is a separate campaign class. It requires `allow_preliminary_optimization: true`. A positive finite preliminary score can enter the GP while `optimization_ready` stays false and `physically_validated` stays false. The recorded reason is `accepted for exploratory search; not physically validated`. That permission does not approve a physical domain. The label remains `OPENEMS_PRELIMINARY`.
+`OPENEMS_PRELIMINARY` requires explicit `allow_preliminary_optimization=true`
+and permission for the exploratory campaign. Positive finite, identity-matched
+preliminary results can train while `optimization_ready=false` and
+`physically_validated=false`. `OPENEMS_VALIDATED` still refuses preliminary
+results. Approval flags do not establish Nick/Jackson's formal research approval
+or physical sensitivity validation.
 
-A missing result, solver failure, timestep limit, bad JSON, or a non-numeric objective is a failure with a null objective. It is not scored as zero. The default `max_solver_attempts` is 1, so a failure is told once and is not retried. An identity or fidelity mismatch is isolated, refill pauses, and unrelated reservations stay pending.
+Failed, invalid, unconverged and cancelled attempts keep null objectives and
+never train as zero. Default `max_solver_attempts=1` prevents automatic retry.
+Identity/fidelity mismatch isolates work and pauses refill. An unknown Docker
+state retains its slot; incomplete log collection keeps the same container for
+recovery. Confirmed cancellation uses the existing terminal tell/bridge path;
+repeated settlement is a no-op. The old partial completion's pending journal
+was intentionally not rewritten by later collection or by this handoff.
 
-## Commands
+## Current public operation
 
-Doctor prints the local environment and creates nothing:
+See [the usage guide](ADAPTIVE_SEARCH.md) for copyable install, dry-run, run,
+status, resume, cancel and report commands. `--run RUN_ROOT` is a convenience
+for the original `--campaign RUN_ROOT/campaign --execution RUN_ROOT/execution`
+form. Mixing forms is rejected before mutation. Status/best score use accepted
+journal entries, not residual evaluator files or `completed` attempt status.
 
-```bash
-python3 scripts/adaptive_search.py integration-doctor
-```
+New configs can specify `environment_profile.docker_image` as a complete
+immutable sha256 image ID. Doctor and integration-run share its resolver;
+configs without that field retain the reviewed historical default. Doctor
+only inspects image OS/architecture and engine capacity against workers,
+threads and memory requirements. It does not pull, build or run a diagnostic
+container. Dry-run does not contact the runtime or create a run.
 
-The injected demo writes a campaign and an execution directory. It does not start Octave or openEMS:
+New execution identity freezes image, source manifest, baseline, config,
+resources and limits. Resume builds its gateway from the **stored** identity,
+including original image and data origin. A new default cannot replace that
+image or reclassify an injected execution as a real solver execution.
+`real_execution_enabled=true` is required before a solver-capable evaluator
+may start; software transports remain visibly injected fixtures.
 
-```bash
-python3 scripts/adaptive_search.py integration-demo --out /tmp/adaptive-demo
-```
+`integration-demo --backend injected` is software only. The optional
+`integration-demo --backend docker` uses short fixture containers, not openEMS;
+its original ARM64 reviewed pin remains unchanged. Arbitrary Docker image/host
+combinations are not execution-validated. Euler's AMD64 Singularity single-case
+success is separate evidence, followed by an unsuccessful two-worker pilot.
 
-The report label is `INJECTED` and `solver_ran` is `no`. On this Mac the real smoke command must stop before creating its output directory:
+`openems-execute` is disabled legacy functionality. It does not describe the
+availability of `integration-run`. The separate native low-level adapter and
+fixed-workload scheduler do not constitute a CHTC adaptive backend.
 
-```bash
-python3 scripts/adaptive_search.py integration-smoke \
-    --baseline configs/slot_baseline.json \
-    --output /tmp/adaptive-smoke \
-    --execution-mode slurm
-```
+## Offline measured comparison
 
-It exits 2, says the solver was not started, and does not fall back to the injected evaluator. Where Octave, openEMS, and a Slurm allocation exist, the same command calls `evaluate_slot.py` once with a reference timeout of 1800 seconds and a silicon timeout of 7200 seconds. Those three stage limits, including the 9600 second case timeout stored on a preliminary campaign, are a starting example. They are not a claim that a physical run finishes inside them.
+`reproduce` calls the existing measured replay and shared report generator.
+Only an asked candidate's measured score is revealed to tell. Candidate
+selection/GP sees accepted observations and pending coordinates, never the
+full answer table or scoring maximum. Same-seed policies share pool and four
+warmup points; seed 0 order/utility mismatch stops the primary comparison.
 
-## Two different comparisons
+The common report contains unchanged numerical CSVs, median/IQR plots,
+warmup/first-hit analysis, gap-dependent ROI and costs. Collection facts are
+schema-versioned and bound to `dataset_digest`; missing facts are unknown.
+Replay CPU/host timing is measured for the current replay and is separate from
+historical physical collection time. No replay timing is a solver speedup.
 
-The coarse-grid scheduling report is a fixed four-evaluation workload: serial 40.30 min and 1.00×, fixed batches 23.51 min and 1.71×, dynamic refill 20.15 min and 2.00×, 14.3% faster than batches, and one objective that differed by 0.0169% and missed the 0.01% threshold. That evidence belongs to the scheduler. It is not an adaptive-search result.
+## Remaining platform boundary
 
-The adaptive loop compares accepted search observations. `workload_mode` is `adaptive`. Its identity is the campaign id, config digest, fidelity token, and settings except the CPU list. It does not hash the growing task list, so a later proposal does not invalidate the fixed-workload comparison key. `campaign_elapsed_seconds` stays null unless the controller records both a start and a finish. `evaluation_wall_seconds` stays the solver interval. An unknown clock is recorded as unknown, not as zero.
+No CHTC/Apptainer/HTCondor/SSH adaptive backend is implemented or verified.
+Docker CLI operations and descriptive cluster labels are not remote submission.
+A separate integration would minimally need the team's actual Apptainer image
+URI/digest and architecture, Python/Octave/openEMS paths in that image,
+site-supported invocation and bind mounts, shared/scratch/result paths and
+permissions, and approved CPU/memory/walltime/allocation/queue constraints.
+These are requested deployment facts, not a proposal to begin that work now.
 
-qLogNEI is used only after the warmup count and at least `max(4, dimension + 1)` accepted observations. For one variable that means four accepted observations. Warmup is at least the concurrency. The injected demo keeps one slow task running, completes a faster one, and records a new candidate whose journal reason is `qlognei` and whose pending ids include the slow candidate. Equal-duration replay is not that proof. The demo domain is a test fixture, not an approved physical range.
+Formal parameter bounds, objective and sensitivity approval remain research
+work for Nick/Jackson. A real multi-worker adaptive benchmark also remains
+untested. Neither limitation means the completed local software is missing its
+ask/tell-to-solver connection. Historical execution details remain in
+[REAL_ADAPTIVE_TRIAL.md](REAL_ADAPTIVE_TRIAL.md).
 
-## What is still open
+## Euler Singularity preparation
 
-Nick still has to approve variable names, units, and bounds. Atharva still owns the container image and the solver checks beyond the current subset. Chenchen still owns a real allocation and queue launch. `SLURM_JOB_ID` and `SLURM_CPUS_PER_TASK` have to come from that allocation. The Mac host still has no native Octave, openEMS, Apptainer, Singularity, or `sbatch`. Docker can run the Linux solver separately from that host PATH. One preliminary baseline was recorded at `runs/mac-openems/20261123T161542-646301`. It is not a pending search request. The physically validated count is 0.
-
-`contract.py` and `state.py` changed, so `algorithm_source_digest()` is no longer the cleanup value recorded in `results/README.md`. `bo.py` was not redesigned. An old campaign resumed with this source raises an error that starts with `source-version mismatch`. Historical campaign journals, sample metrics, and the scheduler evidence trees were not rewritten.
-
-A single known baseline can also be executed on this Mac through Docker. That entry is `scripts/openems_local.py`, described in `docs/MAC_OPENEMS.md`. It does not start a search.
-
-The same campaign controller can dispatch Docker containers. The Mac process owns ask, tell, and the GP. Each container runs one candidate and does not install Torch. `integration-demo --backend injected` stays in process. `integration-demo --backend docker` starts short fixture containers in the existing image; those scores are injected and `solver_ran` stays false. A real openEMS campaign is still refused while `configs/adaptive/mac_preliminary_draft.json` is unapproved. Resume and cancel use the container id and labels stored for that execution, not a Linux pid. An unknown Docker inspect keeps the slot and does not start a replacement.
+A Singularity transport now reuses the same Controller and adaptive core. It has
+local injected coverage, not Euler execution validation. See [Euler setup and
+staged acceptance](EULER_ADAPTIVE.md) for profiles, CPU-only installation,
+allocation limits, no-requeue behavior and explicit import limitations.

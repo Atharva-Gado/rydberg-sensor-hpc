@@ -1,0 +1,7 @@
+{
+  "sif": "/srv/home/ylee965/containers/rydberg-openems-amd64.sif",
+  "sif_sha256": "ca13e11ca38d9f51242899f50afdafd52217b66c23d75d7e701d4b09a0626149",
+  "executable": "singularity",
+  "controller_cpus": 1,
+  "controller_memory_mib": 2048
+}
