@@ -1,0 +1,58 @@
+[
+  {
+    "id": "rail_2p5_r1",
+    "attempt": 1,
+    "slot": 0,
+    "status": "completed",
+    "start_seconds": 0.17285704612731934,
+    "end_seconds": 696.9600520133972,
+    "cpus": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "id": "rail_2p0_r1",
+    "attempt": 1,
+    "slot": 1,
+    "status": "completed",
+    "start_seconds": 0.21312952041625977,
+    "end_seconds": 512.8202719688416,
+    "cpus": [
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  {
+    "id": "rail_2p5_r2",
+    "attempt": 1,
+    "slot": 1,
+    "status": "completed",
+    "start_seconds": 513.1494617462158,
+    "end_seconds": 1208.9752678871155,
+    "cpus": [
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  {
+    "id": "rail_2p0_r2",
+    "attempt": 1,
+    "slot": 0,
+    "status": "completed",
+    "start_seconds": 697.1735513210297,
+    "end_seconds": 1209.0988373756409,
+    "cpus": [
+      0,
+      1,
+      2,
+      3
+    ]
+  }
+]

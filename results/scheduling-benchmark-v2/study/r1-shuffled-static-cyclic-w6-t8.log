@@ -1,0 +1,25 @@
+{"time": 1795828482.9764185, "event": "started", "id": "L10_W2p5_r01", "slot": 0, "cpus": [0, 1, 2, 3, 4, 5, 6, 7], "attempt": 1}
+{"time": 1795828483.021131, "event": "started", "id": "L6_W1p5_r02", "slot": 1, "cpus": [8, 9, 10, 11, 12, 13, 14, 15], "attempt": 1}
+{"time": 1795828483.0646207, "event": "started", "id": "L8_W2_r01", "slot": 2, "cpus": [16, 17, 18, 19, 20, 21, 22, 23], "attempt": 1}
+{"time": 1795828483.1071024, "event": "started", "id": "L4_W1p5_r01", "slot": 3, "cpus": [24, 25, 26, 27, 28, 29, 30, 31], "attempt": 1}
+{"time": 1795828483.1501524, "event": "started", "id": "L8_W1p5_r01", "slot": 4, "cpus": [32, 33, 34, 35, 36, 37, 38, 39], "attempt": 1}
+{"time": 1795828483.192057, "event": "started", "id": "L4_W1p5_r02", "slot": 5, "cpus": [40, 41, 42, 43, 44, 45, 46, 47], "attempt": 1}
+{"time": 1795828507.7130468, "event": "finished", "id": "L4_W1p5_r01", "status": "completed", "objective": 1.2619613077758343, "wall_seconds": 24.48209385899827}
+{"time": 1795828507.8108423, "event": "started", "id": "L10_W2_r02", "slot": 3, "cpus": [24, 25, 26, 27, 28, 29, 30, 31], "attempt": 1}
+{"time": 1795828507.9354677, "event": "finished", "id": "L4_W1p5_r02", "status": "completed", "objective": 1.2618686281047105, "wall_seconds": 24.58345823502168}
+{"time": 1795828508.030395, "event": "started", "id": "L10_W2_r01", "slot": 5, "cpus": [40, 41, 42, 43, 44, 45, 46, 47], "attempt": 1}
+{"time": 1795828553.3077977, "event": "finished", "id": "L6_W1p5_r02", "status": "completed", "objective": 1.114638300965812, "wall_seconds": 70.11640989489388}
+{"time": 1795828553.4191394, "event": "started", "id": "L10_W2p5_r02", "slot": 1, "cpus": [8, 9, 10, 11, 12, 13, 14, 15], "attempt": 1}
+{"time": 1795828572.2326188, "event": "finished", "id": "L8_W1p5_r01", "status": "completed", "objective": 1.172032244431004, "wall_seconds": 88.89993563992903}
+{"time": 1795828572.3390746, "event": "started", "id": "L6_W1p5_r01", "slot": 4, "cpus": [32, 33, 34, 35, 36, 37, 38, 39], "attempt": 1}
+{"time": 1795828600.810297, "event": "finished", "id": "L8_W2_r01", "status": "completed", "objective": 0.6226572786954736, "wall_seconds": 117.57718541100621}
+{"time": 1795828600.9176917, "event": "started", "id": "L8_W2_r02", "slot": 2, "cpus": [16, 17, 18, 19, 20, 21, 22, 23], "attempt": 1}
+{"time": 1795828622.4958909, "event": "finished", "id": "L6_W1p5_r01", "status": "completed", "objective": 1.1147421017813872, "wall_seconds": 49.96541708090808}
+{"time": 1795828637.0684142, "event": "finished", "id": "L10_W2_r02", "status": "completed", "objective": 0.5129130897187528, "wall_seconds": 129.1137228209991}
+{"time": 1795828649.2800753, "event": "finished", "id": "L10_W2_r01", "status": "completed", "objective": 0.5126722662817811, "wall_seconds": 141.12983092700597}
+{"time": 1795828676.9962876, "event": "finished", "id": "L10_W2p5_r01", "status": "completed", "objective": 1.2800866678301641, "wall_seconds": 193.88330931705423}
+{"time": 1795828677.100874, "event": "started", "id": "L8_W1p5_r02", "slot": 0, "cpus": [0, 1, 2, 3, 4, 5, 6, 7], "attempt": 1}
+{"time": 1795828711.6845307, "event": "finished", "id": "L8_W2_r02", "status": "completed", "objective": 0.6228360776175009, "wall_seconds": 110.63006249302998}
+{"time": 1795828723.5961952, "event": "finished", "id": "L10_W2p5_r02", "status": "completed", "objective": 1.2800444007761884, "wall_seconds": 169.99839537893422}
+{"time": 1795828750.4693413, "event": "finished", "id": "L8_W1p5_r02", "status": "completed", "objective": 1.1723592419522555, "wall_seconds": 73.2324457259383}
+{"time": 1795828750.5658128, "event": "campaign_finished", "status": "completed", "makespan_seconds": 267.7540307044983}

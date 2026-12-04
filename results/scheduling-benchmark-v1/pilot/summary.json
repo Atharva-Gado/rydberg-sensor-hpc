@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "label": "Coarse-grid pilot",
+  "status": "completed",
+  "strategy": "serial",
+  "settings": {
+    "strategy": "serial",
+    "workers": 2,
+    "threads": 4,
+    "cpu_budget": 8,
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "execution_mode": "local",
+    "reference_timeout": 600,
+    "silicon_timeout": 1800,
+    "case_timeout": 3000,
+    "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+    "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0"
+  },
+  "comparison_key": "bffaf0b9abfd873bfc678660218e65b24d097d5d72fcb32caec6c72a803b78b1",
+  "host": "yu-lab-gpu1",
+  "n_cases": 2,
+  "counts": {
+    "pending": 0,
+    "running": 0,
+    "completed": 2,
+    "failed": 0,
+    "interrupted": 0
+  },
+  "resumed": false,
+  "resume_count": 0,
+  "makespan_seconds": 1216.1286971569061,
+  "successful_throughput_per_hour": 5.920426034540856,
+  "slot_utilization": 0.49978223571418,
+  "cpu_seconds": 4014.247383,
+  "cpu_measurement_complete": true,
+  "cpu_utilization": 0.4126051165868177,
+  "failed_attempts": 0,
+  "failed_wall_seconds": 0,
+  "interrupted_attempts": 0,
+  "total_attempts": 2,
+  "retry_wall_seconds": 0,
+  "mean_queue_wait_seconds": 255.09840404987335,
+  "best_objective": 5.3567529864955175,
+  "notes": [
+    "Queue wait is application queue time, not Slurm/CHTC queue time.",
+    "Makespan includes downtime after controller interruption; resumed campaigns are flagged.",
+    "CPU utilization is measured CPU time divided by CPU budget times makespan.",
+    "Slot utilization is occupied slot-seconds divided by configured workers times makespan.",
+    "max_rss_kib is a per-attempt maximum child-process RSS, not aggregate concurrent RSS.",
+    "Completed preliminary evaluations are not physically validated production results."
+  ]
+}

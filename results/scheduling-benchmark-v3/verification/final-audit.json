@@ -1,0 +1,13 @@
+{
+  "completed_campaigns": 13,
+  "successful_evaluations": 156,
+  "raw_input_objective_and_stopping_audit_passed": true,
+  "objective_check": {
+    "relative_tolerance": 0.0001,
+    "passed": false,
+    "maximum_relative_difference": 0.00017354447306472398,
+    "override_requested": true
+  },
+  "executed_runner_sha256": "ae0be174a06b4486632de2c760307cfa352d05c9f3b3fc6dc85ea7818e5c0ad9",
+  "plan_sha256": "df71f3e78408939657f06ba1ef663c6165cbe0a8fbc28727df761959bc5f7bd0"
+}

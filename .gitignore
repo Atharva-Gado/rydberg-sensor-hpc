@@ -1,0 +1,5 @@
+myserver.txt
+__pycache__/
+environment/
+logs/
+runs/

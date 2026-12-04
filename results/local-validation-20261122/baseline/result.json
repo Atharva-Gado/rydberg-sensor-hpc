@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "status": "failed",
+  "optimization_ready": false,
+  "objective": {
+    "name": "mean_field_enhancement",
+    "direction": "maximize",
+    "units": "dimensionless",
+    "value": null
+  },
+  "input": {
+    "schema_version": 1,
+    "geometry": {
+      "slot_length_mm": 20.0,
+      "slot_gap_mm": 0.5,
+      "height_mm": 1.5,
+      "rail_width_mm": 2.0
+    },
+    "material": {
+      "silicon_relative_permittivity": 11.7,
+      "silicon_conductivity_S_per_m": 0.0
+    },
+    "excitation": {
+      "center_frequency_hz": 37400000000,
+      "cutoff_frequency_hz": 5000000000
+    },
+    "numerics": {
+      "max_timesteps": 30000,
+      "end_criteria": 1e-05,
+      "threads": 8,
+      "mesh_step_mm": 0.125,
+      "slot_mesh_step_mm": 0.0625,
+      "air_clearance_mm": 3.0,
+      "source_clearance_mm": 1.5,
+      "pml_cells": 8
+    },
+    "sampling": {
+      "x_edge_margin_mm": 0.125,
+      "y_edge_margin_mm": 0.0625,
+      "z_fraction_of_height": 0.5
+    }
+  },
+  "cases": {
+    "reference": {
+      "solver_exit_code": 0,
+      "solver_wall_seconds": 321.63651503800065,
+      "threads": 8,
+      "final_timesteps": 3417,
+      "final_logged_energy_db": -54.63,
+      "requested_energy_db": -50.0,
+      "logged_stopping_check_passed": true
+    },
+    "silicon": {
+      "solver_exit_code": 0,
+      "solver_wall_seconds": 1626.0159939699806,
+      "threads": 8,
+      "final_timesteps": 18717,
+      "final_logged_energy_db": -50.43,
+      "requested_energy_db": -50.0,
+      "logged_stopping_check_passed": true
+    }
+  },
+  "slurm_job_id": null,
+  "execution_mode": "local",
+  "notes": "Preliminary model. Logged energy decay is checked, but mesh, boundary and time-window sensitivity remain unverified. No absolute V/m calibration.",
+  "failed_stage": "postprocessing",
+  "error": "Command '['octave', '--no-gui', '--quiet', '--eval', \"addpath('/home/cwang922/Project/EMA759/scripts'); compare_slot('/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z/baseline/reference', '/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z/baseline/silicon', '/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z/baseline/metrics.json');\"]' returned non-zero exit status 1.",
+  "evaluation_wall_seconds": 1951.4319683180074
+}

@@ -1,9 +1,10 @@
 import argparse
 import json
-import os
 import subprocess
 import time
 from pathlib import Path
+
+from execution_resources import validate_resources
 
 
 def main():
@@ -12,6 +13,7 @@ def main():
     parser.add_argument("--threads", type=int, required=True)
     parser.add_argument("--timeout-seconds", type=int, required=True)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--execution-mode", choices=("slurm", "local"), default="slurm")
     args = parser.parse_args()
 
     if args.threads < 1 or args.timeout_seconds < 1:
@@ -35,11 +37,10 @@ def main():
         print("DRY RUN: no solver launched and no files changed.")
         return
 
-    allocated = int(os.environ.get("SLURM_CPUS_PER_TASK", "0"))
-    if allocated < args.threads:
-        parser.error(
-            "Missing or insufficient SLURM_CPUS_PER_TASK allocation."
-        )
+    try:
+        validate_resources(args.execution_mode, args.threads)
+    except ValueError as error:
+        parser.error(str(error))
 
     # Protect previous results and avoid simultaneous runs in this directory.
     marker = case_dir / "runner_started.json"
@@ -55,6 +56,7 @@ def main():
         "solver_exit_code": None,
         "solver_wall_seconds": None,
         "threads": args.threads,
+        "execution_mode": args.execution_mode,
         "convergence_checked": False,
         "optimization_ready": False,
     }

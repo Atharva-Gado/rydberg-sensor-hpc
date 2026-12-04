@@ -1,0 +1,132 @@
+
+Running: /usr/bin/python3 /home/cwang922/Project/EMA759/scripts/prepare_slot.py /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/inputs/rail_2p0_r2.json /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation
+Input checks passed. Prepared: /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation
+No model generated and no solver launched.
+
+Running: octave --no-gui --quiet --eval addpath('/home/cwang922/Project/EMA759/scripts'); build_slot('/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation');
+Generated /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/reference/slot.xml
+Generated /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/silicon/slot.xml
+Mesh: 70 x 44 x 32 = 98560 cells
+MODEL GENERATION COMPLETE. No solver was launched.
+
+Running: /usr/bin/python3 /home/cwang922/Project/EMA759/scripts/run_slot.py /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/reference --threads 4 --timeout-seconds 1800 --execution-mode local
+Case: /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/reference
+Command: openEMS slot.xml --numThreads=4
+Timeout: 1800 seconds
+{
+  "status": "completed_unchecked",
+  "solver_exit_code": 0,
+  "solver_wall_seconds": 65.33794545699493,
+  "threads": 4,
+  "execution_mode": "local",
+  "convergence_checked": false,
+  "optimization_ready": false
+}
+
+Running: /usr/bin/python3 /home/cwang922/Project/EMA759/scripts/run_slot.py /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/silicon --threads 4 --timeout-seconds 7200 --execution-mode local
+Case: /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/silicon
+Command: openEMS slot.xml --numThreads=4
+Timeout: 7200 seconds
+{
+  "status": "completed_unchecked",
+  "solver_exit_code": 0,
+  "solver_wall_seconds": 436.0976997260004,
+  "threads": 4,
+  "execution_mode": "local",
+  "convergence_checked": false,
+  "optimization_ready": false
+}
+
+Running: octave --no-gui --quiet --eval addpath('/home/cwang922/Project/EMA759/scripts'); compare_slot('/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/reference', '/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/silicon', '/home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/metrics.json');
+Mean enhancement: 5.356753 x
+Field variation: 33.690 percent
+Saved: /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/metrics.json
+{
+  "schema_version": 1,
+  "status": "completed_preliminary",
+  "optimization_ready": false,
+  "objective": {
+    "name": "mean_field_enhancement",
+    "direction": "maximize",
+    "units": "dimensionless",
+    "value": 5.3567529864955175
+  },
+  "input": {
+    "schema_version": 1,
+    "geometry": {
+      "slot_length_mm": 20.0,
+      "slot_gap_mm": 0.5,
+      "height_mm": 1.5,
+      "rail_width_mm": 2.0
+    },
+    "material": {
+      "silicon_relative_permittivity": 11.7,
+      "silicon_conductivity_S_per_m": 0.0
+    },
+    "excitation": {
+      "center_frequency_hz": 37400000000,
+      "cutoff_frequency_hz": 5000000000
+    },
+    "numerics": {
+      "max_timesteps": 60000,
+      "end_criteria": 1e-05,
+      "threads": 4,
+      "mesh_step_mm": 0.5,
+      "slot_mesh_step_mm": 0.0625,
+      "air_clearance_mm": 3.0,
+      "source_clearance_mm": 1.5,
+      "pml_cells": 8
+    },
+    "sampling": {
+      "x_edge_margin_mm": 0.125,
+      "y_edge_margin_mm": 0.0625,
+      "z_fraction_of_height": 0.5
+    }
+  },
+  "cases": {
+    "reference": {
+      "solver_exit_code": 0,
+      "solver_wall_seconds": 65.33794545699493,
+      "threads": 4,
+      "final_timesteps": 4761,
+      "final_logged_energy_db": -60.56,
+      "requested_energy_db": -50.0,
+      "logged_stopping_check_passed": true
+    },
+    "silicon": {
+      "solver_exit_code": 0,
+      "solver_wall_seconds": 436.0976997260004,
+      "threads": 4,
+      "final_timesteps": 33235,
+      "final_logged_energy_db": -50.1,
+      "requested_energy_db": -50.0,
+      "logged_stopping_check_passed": true
+    }
+  },
+  "slurm_job_id": null,
+  "execution_mode": "local",
+  "notes": "Preliminary model. Logged energy decay is checked, but mesh, boundary and time-window sensitivity remain unverified. No absolute V/m calibration.",
+  "metrics": {
+    "mean_field_enhancement": 5.3567529864955175,
+    "peak_over_reference_mean": 8.82933533471172,
+    "field_cv": 0.33690462443287483,
+    "ey_mean_enhancement": 5.336860307857958,
+    "reference_field_cv": 0.0008809735056313053
+  },
+  "sampling": {
+    "x_limits_m": [
+      0.0001250000059371814,
+      0.019875001162290573
+    ],
+    "y_limits_m": [
+      -0.0001875000016298145,
+      0.0001875000016298145
+    ],
+    "z_m": 0.000750000006519258,
+    "average_method": "area_weighted_trapezoidal"
+  },
+  "frequency_hz": 37400000000,
+  "evaluation_wall_seconds": 504.80898915501893
+}
+
+Result: /home/cwang922/Project/EMA759/runs/scheduling-benchmark-v1/batch/cases/rail_2p0_r2/attempt-001/evaluation/result.json

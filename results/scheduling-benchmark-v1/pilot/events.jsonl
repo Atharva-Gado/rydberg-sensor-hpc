@@ -1,0 +1,5 @@
+{"time": 1795403006.3949714, "event": "started", "id": "pilot_2p0", "slot": 0, "cpus": [0, 1, 2, 3], "attempt": 1}
+{"time": 1795403516.221911, "event": "finished", "id": "pilot_2p0", "status": "completed", "objective": 5.3567529864955175, "wall_seconds": 509.6558473969926}
+{"time": 1795403516.3057575, "event": "started", "id": "pilot_2p5", "slot": 0, "cpus": [0, 1, 2, 3], "attempt": 1}
+{"time": 1795404222.3937156, "event": "finished", "id": "pilot_2p5", "status": "completed", "objective": 2.2044239815618787, "wall_seconds": 705.9260749449895}
+{"time": 1795404222.4931912, "event": "campaign_finished", "status": "completed", "makespan_seconds": 1216.1286971569061}

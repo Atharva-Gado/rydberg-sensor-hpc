@@ -8,6 +8,8 @@ import sys
 import time
 from pathlib import Path
 
+from execution_resources import validate_resources
+
 
 def octave_string(value):
     return "'" + str(value).replace("'", "''") + "'"
@@ -89,6 +91,7 @@ def main():
     parser.add_argument("output_dir")
     parser.add_argument("--reference-timeout", type=int, default=900)
     parser.add_argument("--silicon-timeout", type=int, default=3600)
+    parser.add_argument("--execution-mode", choices=("slurm", "local"), default="slurm")
     args = parser.parse_args()
 
     config_path = Path(args.config).resolve()
@@ -106,13 +109,10 @@ def main():
 
     numerics = config["numerics"]
     threads = numerics["threads"]
-    allocated = int(os.environ.get("SLURM_CPUS_PER_TASK", "0"))
-
-    if not os.environ.get("SLURM_JOB_ID"):
-        parser.error("Run inside a Slurm compute allocation.")
-
-    if type(threads) is not int or not 1 <= threads <= allocated:
-        parser.error("Requested threads exceed the allocation or are invalid.")
+    try:
+        validate_resources(args.execution_mode, threads)
+    except ValueError as error:
+        parser.error(str(error))
 
     # Preparation validates the configuration and refuses existing directories.
     run_command([
@@ -134,7 +134,8 @@ def main():
         },
         "input": config,
         "cases": {},
-        "slurm_job_id": os.environ["SLURM_JOB_ID"],
+        "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
+        "execution_mode": args.execution_mode,
         "notes": (
             "Preliminary model. Logged energy decay is checked, "
             "but mesh, boundary and time-window sensitivity "
@@ -170,6 +171,7 @@ def main():
                 str(case_dir),
                 "--threads", str(threads),
                 "--timeout-seconds", str(timeout),
+                "--execution-mode", args.execution_mode,
             ])
 
             stage = f"{mode}_stopping_check"

@@ -1,0 +1,23 @@
+{
+  "command": [
+    "/usr/bin/python3",
+    "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+    "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/inputs/pilot_2p5.json",
+    "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p5/attempt-001/evaluation",
+    "--execution-mode",
+    "local",
+    "--reference-timeout",
+    "600",
+    "--silicon-timeout",
+    "1800"
+  ],
+  "cpus": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "attempt_dir": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/cases/pilot_2p5/attempt-001",
+  "config": "/home/cwang922/Project/EMA759/runs/coarse-pilot-v2/inputs/pilot_2p5.json",
+  "timeout_seconds": 3000
+}

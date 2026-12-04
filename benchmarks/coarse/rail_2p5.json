@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "geometry": {
+    "slot_length_mm": 20.0,
+    "slot_gap_mm": 0.5,
+    "height_mm": 1.5,
+    "rail_width_mm": 2.5
+  },
+  "material": {
+    "silicon_relative_permittivity": 11.7,
+    "silicon_conductivity_S_per_m": 0.0
+  },
+  "excitation": {
+    "center_frequency_hz": 37400000000,
+    "cutoff_frequency_hz": 5000000000
+  },
+  "numerics": {
+    "max_timesteps": 60000,
+    "end_criteria": 1e-05,
+    "threads": 2,
+    "mesh_step_mm": 0.5,
+    "slot_mesh_step_mm": 0.0625,
+    "air_clearance_mm": 3.0,
+    "source_clearance_mm": 1.5,
+    "pml_cells": 8
+  },
+  "sampling": {
+    "x_edge_margin_mm": 0.125,
+    "y_edge_margin_mm": 0.0625,
+    "z_fraction_of_height": 0.5
+  }
+}

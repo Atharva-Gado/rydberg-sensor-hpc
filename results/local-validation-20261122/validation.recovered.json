@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "stage": "complete",
+  "directory": "/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z",
+  "smoke_passed": true,
+  "smoke_hdf5_read_passed": true,
+  "objective": 3.8667627115443817,
+  "reference_objective": 3.8667627115443817,
+  "relative_difference": 0.0,
+  "relative_tolerance": 0.0001,
+  "threads": 8,
+  "reference_threads": 2,
+  "evaluation_wall_seconds": 1952.355614988017,
+  "recovery": {
+    "source_directory": "/home/cwang922/Project/EMA759/runs/single-task-20261123T013455Z/baseline",
+    "source_result_sha256": "34f1c0253eee526426f5a718fdf40d07cf2568cc331bbdce3cf83253ceded939",
+    "method": "postprocessing_only_with_solver_rechecks",
+    "original_evaluation_wall_seconds": 1951.4319683180074,
+    "wall_seconds": 0.9236466700094752
+  },
+  "metrics_comparison": {
+    "mean_field_enhancement": {
+      "actual": 3.8667627115443817,
+      "expected": 3.8667627115443817,
+      "absolute_difference": 0.0
+    },
+    "peak_over_reference_mean": {
+      "actual": 9.150491627011748,
+      "expected": 9.150491627011748,
+      "absolute_difference": 0.0
+    },
+    "field_cv": {
+      "actual": 0.4616272696026804,
+      "expected": 0.4616272696026804,
+      "absolute_difference": 0.0
+    },
+    "ey_mean_enhancement": {
+      "actual": 3.7990176778855753,
+      "expected": 3.7990176778855753,
+      "absolute_difference": 0.0
+    },
+    "reference_field_cv": {
+      "actual": 0.000163618231967582,
+      "expected": 0.000163618231967582,
+      "absolute_difference": 0.0
+    }
+  },
+  "physical_validation_complete": false
+}

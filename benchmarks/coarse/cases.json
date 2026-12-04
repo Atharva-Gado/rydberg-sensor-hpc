@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "label": "Coarse-grid scheduling benchmark: two designs, two repetitions each",
+  "scope": "Scheduling only; not a physically validated optimization study.",
+  "cases": [
+    {
+      "id": "rail_2p5_r1",
+      "config": "rail_2p5.json"
+    },
+    {
+      "id": "rail_2p0_r1",
+      "config": "rail_2p0.json"
+    },
+    {
+      "id": "rail_2p5_r2",
+      "config": "rail_2p5.json"
+    },
+    {
+      "id": "rail_2p0_r2",
+      "config": "rail_2p0.json"
+    }
+  ]
+}

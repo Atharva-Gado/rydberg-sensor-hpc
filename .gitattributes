@@ -1,0 +1,12 @@
+# Preserve archived evidence byte-for-byte, including solver whitespace and CSV CRLF.
+results/local-validation-20261122/** -text whitespace=-blank-at-eol
+results/scheduling-benchmark-v1/** -text whitespace=-blank-at-eol
+results/scheduling-benchmark-v2/** -text whitespace=-blank-at-eol
+results/scheduling-benchmark-v3/** -text whitespace=-blank-at-eol
+
+# Python's CSV writer emits CRLF; preserve the exported bytes and their checksums.
+report/scheduling-benchmark-v2/*.csv -text whitespace=cr-at-eol
+report/scheduling-benchmark-v3/*.csv -text whitespace=cr-at-eol
+
+# Matplotlib SVG path data contains generated trailing spaces.
+report/scheduling-benchmark-v1/*.svg -text whitespace=-blank-at-eol

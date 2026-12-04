@@ -1,0 +1,892 @@
+{
+  "schema_version": 1,
+  "identity": "6f80402ca34036b7b35b1a0994122ea0099aa771eabbcd6e102275e6a9c35a66",
+  "comparison_key": "99eb1859672e43132f76d9d51d2ee63e2bedd4052ffc3d18acd0d5328f1e07d7",
+  "label": "shuffled",
+  "settings": {
+    "strategy": "dynamic",
+    "workers": 12,
+    "threads": 4,
+    "cpu_budget": 48,
+    "cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+    ],
+    "execution_mode": "local",
+    "reference_timeout": 300,
+    "silicon_timeout": 300,
+    "case_timeout": 300,
+    "evaluator": "/home/cwang922/Project/EMA759/scripts/evaluate_slot.py",
+    "evaluator_sha256": "fa0aebddb7f1e0d6e028137c5c2d60cadc56168254fb5d498451d6b79abba9e0",
+    "pipeline_sha256": {
+      "prepare_slot.py": "31467a2789df9767ba7a2a49127128b386760659a16b9e06e850c156d1d90795",
+      "run_slot.py": "fb7f14a73086d18ca730246d96120a320f755b9b0a8c6044e012a43968261e0e",
+      "build_slot.m": "a2901d4c4da0cd8bb036c60f380fa3d3f2500705d908ac939e53aa21377733c9",
+      "compare_slot.m": "eea6cce1b8a23984a1f321278504c2264dbb8a04a3e150c7974edec1171c9a3f",
+      "load_openems.m": "6082e781d1503c00a37cd60aa4ccc5745715045dd0c6ead132d981f008f82ae6",
+      "execution_resources.py": "3cff5b5a0fdbfdb57db42a657e92b23ba3dc6022843f87dbd633ad1534bd0321",
+      "campaign_worker.py": "c2e82944036bc7a36d695d8da841c79c8817e5bf01cd145aa4db59ad91054177",
+      "campaign.py": "bd9f44cb442cc58b448b4f6845c1cc52e6721f09e2a2b424f551ae838e0a1b1a",
+      "campaign_common.py": "2bc796728d0c6523e400e792baa74111cebac362c2dde2d9f0d27d7073fea124"
+    },
+    "runtime_manifest_sha256": "cbc61b60ab81225b6c938cb34c51c3477a57af0d89b472b701827c3c97efeca0"
+  },
+  "host": "yu-lab-gpu1",
+  "boot_id": "5086a0fd-4bc0-4685-9f93-4e7af1135674",
+  "started_at": 1795828310.6927404,
+  "finished_at": 1795828482.3008811,
+  "status": "completed",
+  "resume_count": 0,
+  "tasks": [
+    {
+      "id": "L10_W2p5_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 10,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "e15b29c7bd151709ce604d27370790c690cb5a81d819202c8ff45a578ea63b99",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L10_W2p5_r01.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L10_W2p5_r01/attempt-001",
+          "slot": 0,
+          "cpus": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828310.8908355,
+          "worker_pid": 1412625,
+          "worker_token": "58726744",
+          "started_at": 1795828310.9610348,
+          "objective": 1.279920574129302,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L10_W2p5_r01/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828482.1724503,
+          "wall_seconds": 171.20147331198677,
+          "cpu_seconds": 483.84234200000003,
+          "max_rss_kib": 48188
+        }
+      ]
+    },
+    {
+      "id": "L6_W1p5_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 6,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "ab245532a6a797580d8ea6f8f9964ed24af26a78bb5dc7f3cbe327d9c20ad29d",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L6_W1p5_r02.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L6_W1p5_r02/attempt-001",
+          "slot": 1,
+          "cpus": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828310.935592,
+          "worker_pid": 1412626,
+          "worker_token": "58726748",
+          "started_at": 1795828311.0107198,
+          "objective": 1.1139638861957044,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L6_W1p5_r02/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828364.2814717,
+          "wall_seconds": 53.262043070048094,
+          "cpu_seconds": 142.13353600000002,
+          "max_rss_kib": 48384
+        }
+      ]
+    },
+    {
+      "id": "L8_W2_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "ac973706db375524a3126a4425f6e1c139dd7ef8cd7a5c600c4e5e2ace4c4a81",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L8_W2_r01.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L8_W2_r01/attempt-001",
+          "slot": 2,
+          "cpus": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828310.9789367,
+          "worker_pid": 1412627,
+          "worker_token": "58726752",
+          "started_at": 1795828311.049019,
+          "objective": 0.6232537203265629,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L8_W2_r01/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828417.7590044,
+          "wall_seconds": 106.70043237798382,
+          "cpu_seconds": 291.793074,
+          "max_rss_kib": 48116
+        }
+      ]
+    },
+    {
+      "id": "L4_W1p5_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 4,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "7adb56f766a6eed32d3b7d2e6f3692d9b9f175bc9b1cd7d7cff1f77c73cd87c7",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L4_W1p5_r01.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L4_W1p5_r01/attempt-001",
+          "slot": 3,
+          "cpus": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.0220985,
+          "worker_pid": 1412629,
+          "worker_token": "58726757",
+          "started_at": 1795828311.0880504,
+          "objective": 1.2615387085310799,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L4_W1p5_r01/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828336.057178,
+          "wall_seconds": 24.959028903977014,
+          "cpu_seconds": 60.47242,
+          "max_rss_kib": 46848
+        }
+      ]
+    },
+    {
+      "id": "L8_W1p5_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "183fc7760f420151549ac1deff6a327ab17e22b52b6bea15c0e30a09a1e15e99",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L8_W1p5_r01.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L8_W1p5_r01/attempt-001",
+          "slot": 4,
+          "cpus": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.0652575,
+          "worker_pid": 1412632,
+          "worker_token": "58726761",
+          "started_at": 1795828311.1392336,
+          "objective": 1.1720429442739935,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L8_W1p5_r01/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828420.3513334,
+          "wall_seconds": 109.20343175099697,
+          "cpu_seconds": 300.28563,
+          "max_rss_kib": 47860
+        }
+      ]
+    },
+    {
+      "id": "L4_W1p5_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 4,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "7adb56f766a6eed32d3b7d2e6f3692d9b9f175bc9b1cd7d7cff1f77c73cd87c7",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L4_W1p5_r02.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L4_W1p5_r02/attempt-001",
+          "slot": 5,
+          "cpus": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.1072962,
+          "worker_pid": 1412636,
+          "worker_token": "58726765",
+          "started_at": 1795828311.1775198,
+          "objective": 1.2614853452044412,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L4_W1p5_r02/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828336.3068037,
+          "wall_seconds": 25.119880127022043,
+          "cpu_seconds": 60.915702,
+          "max_rss_kib": 47852
+        }
+      ]
+    },
+    {
+      "id": "L8_W1p5_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "183fc7760f420151549ac1deff6a327ab17e22b52b6bea15c0e30a09a1e15e99",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L8_W1p5_r02.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L8_W1p5_r02/attempt-001",
+          "slot": 6,
+          "cpus": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.1510382,
+          "worker_pid": 1412638,
+          "worker_token": "58726770",
+          "started_at": 1795828311.217826,
+          "objective": 1.1721723966293578,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L8_W1p5_r02/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828400.631013,
+          "wall_seconds": 89.4028778920183,
+          "cpu_seconds": 251.020747,
+          "max_rss_kib": 47856
+        }
+      ]
+    },
+    {
+      "id": "L10_W2p5_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 10,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "e15b29c7bd151709ce604d27370790c690cb5a81d819202c8ff45a578ea63b99",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L10_W2p5_r02.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L10_W2p5_r02/attempt-001",
+          "slot": 7,
+          "cpus": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.1931639,
+          "worker_pid": 1412644,
+          "worker_token": "58726774",
+          "started_at": 1795828311.2647247,
+          "objective": 1.2800668557124577,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L10_W2p5_r02/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828448.8757846,
+          "wall_seconds": 137.60122786695138,
+          "cpu_seconds": 403.2081549999999,
+          "max_rss_kib": 47896
+        }
+      ]
+    },
+    {
+      "id": "L8_W2_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 8,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "ac973706db375524a3126a4425f6e1c139dd7ef8cd7a5c600c4e5e2ace4c4a81",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L8_W2_r02.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L8_W2_r02/attempt-001",
+          "slot": 8,
+          "cpus": [
+            32,
+            33,
+            34,
+            35
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.236271,
+          "worker_pid": 1412652,
+          "worker_token": "58726778",
+          "started_at": 1795828311.3049598,
+          "objective": 0.6227150098515957,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L8_W2_r02/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828408.6273382,
+          "wall_seconds": 97.31203526398167,
+          "cpu_seconds": 278.460082,
+          "max_rss_kib": 47892
+        }
+      ]
+    },
+    {
+      "id": "L10_W2_r02",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 10,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "c0744a3c4e84fdd7c637b499c30c301ac34768c2ae497e46b494efc8d3e9565e",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L10_W2_r02.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L10_W2_r02/attempt-001",
+          "slot": 9,
+          "cpus": [
+            36,
+            37,
+            38,
+            39
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.280169,
+          "worker_pid": 1412657,
+          "worker_token": "58726783",
+          "started_at": 1795828311.3561478,
+          "objective": 0.5126656121617958,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L10_W2_r02/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828456.7740638,
+          "wall_seconds": 145.4087553950958,
+          "cpu_seconds": 427.56595,
+          "max_rss_kib": 47892
+        }
+      ]
+    },
+    {
+      "id": "L6_W1p5_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 6,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 1.5
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "ab245532a6a797580d8ea6f8f9964ed24af26a78bb5dc7f3cbe327d9c20ad29d",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L6_W1p5_r01.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L6_W1p5_r01/attempt-001",
+          "slot": 10,
+          "cpus": [
+            40,
+            41,
+            42,
+            43
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.3243082,
+          "worker_pid": 1412665,
+          "worker_token": "58726787",
+          "started_at": 1795828311.397426,
+          "objective": 1.1146615532027861,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L6_W1p5_r01/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828357.3586986,
+          "wall_seconds": 45.95233968901448,
+          "cpu_seconds": 123.55106199999999,
+          "max_rss_kib": 47904
+        }
+      ]
+    },
+    {
+      "id": "L10_W2_r01",
+      "parameters": {
+        "schema_version": 1,
+        "geometry": {
+          "slot_length_mm": 10,
+          "slot_gap_mm": 2.0,
+          "height_mm": 1.5,
+          "rail_width_mm": 2
+        },
+        "material": {
+          "silicon_relative_permittivity": 11.7,
+          "silicon_conductivity_S_per_m": 0.0
+        },
+        "excitation": {
+          "center_frequency_hz": 37400000000,
+          "cutoff_frequency_hz": 5000000000
+        },
+        "numerics": {
+          "max_timesteps": 60000,
+          "end_criteria": 1e-05,
+          "threads": 4,
+          "mesh_step_mm": 1.5,
+          "slot_mesh_step_mm": 0.25,
+          "air_clearance_mm": 6.0,
+          "source_clearance_mm": 3.0,
+          "pml_cells": 8
+        },
+        "sampling": {
+          "x_edge_margin_mm": 0.5,
+          "y_edge_margin_mm": 0.25,
+          "z_fraction_of_height": 0.5
+        }
+      },
+      "config_sha256": "c0744a3c4e84fdd7c637b499c30c301ac34768c2ae497e46b494efc8d3e9565e",
+      "config_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/inputs/L10_W2_r01.json",
+      "batch": 0,
+      "assigned_slot": null,
+      "status": "completed",
+      "queued_at": 1795828310.6927404,
+      "attempts": [
+        {
+          "directory": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L10_W2_r01/attempt-001",
+          "slot": 11,
+          "cpus": [
+            44,
+            45,
+            46,
+            47
+          ],
+          "status": "completed",
+          "dispatched_at": 1795828311.3703682,
+          "worker_pid": 1412669,
+          "worker_token": "58726792",
+          "started_at": 1795828311.4568515,
+          "objective": 0.5127764672041594,
+          "exit_code": 0,
+          "result_path": "/home/cwang922/Project/EMA759/runs/scheduling-v2-study/r1-shuffled-dynamic-w12-t4/cases/L10_W2_r01/attempt-001/evaluation/result.json",
+          "evaluation_status": "completed_preliminary",
+          "optimization_ready": false,
+          "ended_at": 1795828452.871673,
+          "wall_seconds": 141.40589137608185,
+          "cpu_seconds": 419.827181,
+          "max_rss_kib": 47896
+        }
+      ]
+    }
+  ]
+}

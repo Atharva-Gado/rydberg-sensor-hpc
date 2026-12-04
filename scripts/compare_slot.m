@@ -1,6 +1,5 @@
 function compare_slot(reference_dir, silicon_dir, output_file)
-    pkg load csxcad;
-    pkg load openems;
+    load_openems();
 
     assert(exist(output_file, 'file') == 0, ...
         'Output already exists; choose a new filename.');
