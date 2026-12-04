@@ -1,0 +1,24 @@
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    OMP_NUM_THREADS=2 \
+    OPENBLAS_NUM_THREADS=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        software-properties-common ca-certificates \
+    && add-apt-repository -y universe \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        openems \
+        octave \
+        octave-openems \
+        gnuplot-nox \
+        fonts-dejavu-core \
+        python3 \
+    && mkdir -p /opt/openems-info \
+    && dpkg-query -W > /opt/openems-info/packages.txt \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+CMD ["python3", "--version"]

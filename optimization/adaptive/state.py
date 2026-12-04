@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -545,8 +546,19 @@ def normalize_config(config: Mapping[str, object]) -> dict[str, object]:
     if evaluator not in {"branin", "hartmann3", "openems", "manual"}:
         raise PreflightError("evaluator must be branin, hartmann3, openems, or manual")
     data_class = expect_str(config.get("data_class"), "data_class")
-    if data_class not in {"SYNTHETIC", "OPENEMS_VALIDATED"}:
-        raise PreflightError("campaign data_class must be SYNTHETIC or OPENEMS_VALIDATED")
+    if data_class not in {"SYNTHETIC", "OPENEMS_VALIDATED", "OPENEMS_PRELIMINARY"}:
+        raise PreflightError(
+            "campaign data_class must be SYNTHETIC, OPENEMS_VALIDATED, or OPENEMS_PRELIMINARY"
+        )
+    allow_preliminary = config.get("allow_preliminary_optimization", False)
+    if allow_preliminary is not False:
+        allow_preliminary = expect_bool(
+            allow_preliminary, "allow_preliminary_optimization"
+        )
+    if allow_preliminary and data_class != "OPENEMS_PRELIMINARY":
+        raise PreflightError(
+            "allow_preliminary_optimization is only valid for an OPENEMS_PRELIMINARY campaign"
+        )
     approved = expect_bool(config.get("approved"), "approved")
     objective_name = expect_str(config.get("objective_name"), "objective_name")
     objective_definition = expect_str(config.get("objective_definition"), "objective_definition")
@@ -609,6 +621,39 @@ def normalize_config(config: Mapping[str, object]) -> dict[str, object]:
             normalized["baseline_sha256"] = sha256_file(baseline_path)
             normalized["environment_profile"] = profile
         normalized["label"] = "OPENEMS_UNVALIDATED"
+    elif data_class == "OPENEMS_PRELIMINARY":
+        if allow_preliminary is not True:
+            raise PreflightError(
+                "OPENEMS_PRELIMINARY requires allow_preliminary_optimization true. "
+                "Without that opt-in, preliminary results stay out of the model."
+            )
+        if evaluator not in {"manual", "openems"}:
+            raise PreflightError("preliminary search uses the manual or openems evaluator")
+        if not domain.approved or not domain.variables:
+            raise PreflightError(
+                "preliminary search still needs an explicit domain. "
+                "allow_preliminary_optimization does not approve parameter names, units, or bounds."
+            )
+        if objective_name != "mean_field_enhancement":
+            raise PreflightError(
+                "the provisional preliminary objective name is mean_field_enhancement"
+            )
+        if not objective_definition.strip():
+            raise PreflightError("preliminary objective_definition is empty")
+        normalized["allow_preliminary_optimization"] = True
+        normalized["label"] = "OPENEMS_PRELIMINARY"
+        if evaluator == "openems":
+            baseline = expect_str(config.get("baseline_config"), "baseline_config")
+            baseline_path = Path(baseline)
+            if not baseline_path.is_file():
+                raise PreflightError(f"baseline config does not exist: {baseline}")
+            profile = expect_dict(config.get("environment_profile"), "environment_profile")
+            if "real_execution_enabled" not in profile:
+                raise PreflightError("environment_profile.real_execution_enabled is required")
+            expect_bool(profile.get("real_execution_enabled"), "real_execution_enabled")
+            normalized["baseline_config"] = baseline
+            normalized["baseline_sha256"] = sha256_file(baseline_path)
+            normalized["environment_profile"] = profile
     else:
         raise PreflightError(
             "manual campaigns accept SYNTHETIC data only; a physical campaign must use "
@@ -619,6 +664,7 @@ def normalize_config(config: Mapping[str, object]) -> dict[str, object]:
 
 _CONFIG_KEYS = frozenset(
     {
+        "allow_preliminary_optimization",
         "approved",
         "baseline_config",
         "bo",
@@ -718,6 +764,27 @@ def _normalize_bo(value: object, policy: str) -> dict[str, object]:
     }
 
 
+def memory_bytes(value: str) -> int:
+    """Parse a campaign memory size. The accepted form is ``512m`` or ``1g``."""
+    match = re.fullmatch(r"([1-9]\d*)([kmg])?", value.lower())
+    if match is None:
+        raise PreflightError(f"{value} is not a positive memory size such as 512m")
+    number = int(match.group(1))
+    unit = match.group(2) or ""
+    scale = {"": 1, "k": 1024, "m": 1024**2, "g": 1024**3}
+    return number * scale[unit]
+
+
+def _memory_text(value: object, name: str) -> str:
+    if not isinstance(value, str):
+        raise PreflightError(f"{name} must be a positive size such as 512m")
+    try:
+        memory_bytes(value)
+    except PreflightError as exc:
+        raise PreflightError(f"{name} must be a positive size such as 512m") from exc
+    return value.lower()
+
+
 def _normalize_resources(value: object) -> dict[str, object]:
     if value is None:
         return {"threads_per_evaluation": 1, "timeout_seconds": None}
@@ -730,7 +797,32 @@ def _normalize_resources(value: object) -> dict[str, object]:
         timeout = expect_int(timeout, "resources.timeout_seconds")
         if timeout < 1:
             raise PreflightError("timeout_seconds must be positive when set")
-    return {"threads_per_evaluation": threads, "timeout_seconds": timeout}
+    normalized: dict[str, object] = {
+        "threads_per_evaluation": threads,
+        "timeout_seconds": timeout,
+    }
+    for name in (
+        "reference_timeout_seconds",
+        "silicon_timeout_seconds",
+        "case_timeout_seconds",
+        "cpu_budget",
+        "workers",
+    ):
+        if name not in raw:
+            continue
+        stage_limit = expect_int(raw.get(name), f"resources.{name}")
+        if stage_limit < 1:
+            raise PreflightError(f"resources.{name} must be positive when set")
+        normalized[name] = stage_limit
+    for name in ("memory", "memory_budget"):
+        if name not in raw:
+            continue
+        normalized[name] = _memory_text(raw.get(name), f"resources.{name}")
+    workers = normalized.get("workers")
+    cpu_budget = normalized.get("cpu_budget")
+    if isinstance(workers, int) and isinstance(cpu_budget, int) and workers * threads > cpu_budget:
+        raise PreflightError("workers times threads_per_evaluation must fit in cpu_budget")
+    return normalized
 
 
 def _budget(config: Mapping[str, object]) -> int:
@@ -756,8 +848,9 @@ def _load(root: Path) -> tuple[dict[str, object], CandidatePool, Derived]:
         raise ResumeError("pool.json bytes changed; start a new campaign")
     if provenance.get("algorithm_source_digest") != algorithm_source_digest():
         raise ResumeError(
-            "algorithm source changed since this campaign was created. "
-            "Plot-only edits do not cause this. Start a new campaign; this one was not modified."
+            "source-version mismatch: algorithm source changed since this campaign was created. "
+            "Plot-only edits do not cause this. Resume it with the recorded source version. "
+            "Start a new campaign; this one was not modified."
         )
     try:
         stored_versions = expect_dict(provenance.get("versions"), "versions")

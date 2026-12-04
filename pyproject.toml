@@ -23,7 +23,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pyright]
 include = ["optimization", "scripts", "tests"]
-extraPaths = ["optimization"]
+extraPaths = ["optimization", "scripts"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
 venvPath = "."

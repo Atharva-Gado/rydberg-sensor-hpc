@@ -305,6 +305,30 @@ def classify_result(
             None,
             "preliminary openEMS result is ineligible; accepted objective is null",
         )
+    if campaign_data_class == "OPENEMS_PRELIMINARY":
+        if data_class != "OPENEMS_PRELIMINARY":
+            raise ResultRejected(
+                f"data_class {data_class} cannot update an OPENEMS_PRELIMINARY campaign"
+            )
+        if envelope.get("optimization_ready") is not False:
+            raise ResultRejected("preliminary search cannot set optimization_ready true")
+        if envelope.get("physically_validated") is not False:
+            raise ResultRejected("preliminary search cannot claim physical validation")
+        if status in FAILURE_STATUSES:
+            if objective is not None:
+                raise ResultRejected("a failed evaluation must report a null objective_value")
+            return Classification("failure", None, status)
+        if status != "completed":
+            raise ResultRejected(f"unsupported preliminary status {status}")
+        if objective_number is None or objective_number <= 0:
+            raise ResultRejected(
+                "an exploratory preliminary result needs a positive finite objective"
+            )
+        return Classification(
+            "accept",
+            objective_number,
+            "accepted for exploratory search; not physically validated",
+        )
     if data_class != campaign_data_class:
         raise ResultRejected(
             f"data_class {data_class} cannot update a {campaign_data_class} campaign"

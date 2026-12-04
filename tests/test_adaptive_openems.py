@@ -85,6 +85,9 @@ class StubExecutor:
                 run_env.update(env)
             run_env["PATH"] = str(self.bin_dir) + os.pathsep + run_env.get("PATH", "")
             run_env["SLURM_CPUS_PER_TASK"] = "2"
+            # The merged runner requires a Slurm job id. This stub allocation
+            # lets the injected solver proceed; it is not a real job.
+            run_env.setdefault("SLURM_JOB_ID", "fixture-allocation")
             if self.mode == "fail_reference" and any("reference" in item for item in arguments):
                 run_env["STUB_OPENEMS_MODE"] = "fail"
             if self.mode == "timeout":

@@ -142,3 +142,5 @@ Inspect the commands without creating a directory:
 | Instructor / team | Whether the course still requires a separate C++/OpenMP/CUDA timing study. This Python controller does not claim to be that study. Synthetic concurrency is not an openEMS or CUDA speedup. |
 
 Do not invent those bounds or a uniformity cutoff in the config. The 0.75 mm gap used in the wrapper test is only a software fixture for propagating one number into `params.m`.
+
+The campaign-controller join, preliminary opt-in, and injected refill demo are described in `docs/INTEGRATION.md`. That path is separate from the synthetic studies recorded here.

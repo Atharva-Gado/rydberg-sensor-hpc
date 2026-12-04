@@ -202,3 +202,7 @@ Independent review found that `--hfss-module` with an explicit empty value was t
 | Isolated `scripts/verify_workflow.py` in `/tmp/rydberg-c1-src` | 0 | Last line `verified`. Includes the empty-flag rejections and a valid FAKE dry-run |
 
 The reviewed dry-run `scripts/sweep.py smoke --mode fake --partition instruction --time 00:30:00 --mem 2G --hfss-module= --dry-run` now exits 1 and does not create its `--runs-root`. No 110-campaign study or audit bundle was created. This note is the implementer's record, not an independent review.
+
+## Scheduler integration
+
+The cleanup paragraph above is pre-integration evidence. `contract.py` and `state.py` changed so a preliminary campaign can opt in and so stage timeouts can be stored. `algorithm_source_digest()` therefore differs from `b89b5f86640ebbed1c1a5b4e9438e2da6d711e51f422813aea61a53d17af0ec8`. `results/README.md` still records that older digest. `bo.py` was not redesigned. An old campaign opened with this source raises `source-version mismatch` and tells the caller to resume with the recorded source version. The v1–v4 audit bundles, historical journals, sample metrics, and scheduler evidence trees were not rewritten. `docs/INTEGRATION.md` describes the joined loop. This note is the implementer's record, not an independent review.

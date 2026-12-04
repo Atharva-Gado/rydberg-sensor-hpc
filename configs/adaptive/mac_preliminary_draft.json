@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "status": "draft",
+  "approved": false,
+  "allow_preliminary_optimization": false,
+  "search_started": false,
+  "notes": "Draft only. approved is false. Do not treat the finished 2.0 mm baseline as a pending request or copy its id into a GP.",
+  "missing": [
+    "Nick-approved parameter names, units, bounds, step, and which inputs stay fixed",
+    "Team confirmation that the sole objective remains maximize mean_field_enhancement",
+    "Explicit preliminary opt-in for a new campaign",
+    "One executor that launches the Docker evaluator; Mac CPU affinity scheduling is separate"
+  ],
+  "known_baseline": {
+    "config": "configs/slot_baseline.json",
+    "rail_width_mm": 2.0,
+    "slot_gap_mm": 0.5,
+    "threads": 2,
+    "recorded_run": "runs/mac-openems/20261123T161542-646301"
+  }
+}
