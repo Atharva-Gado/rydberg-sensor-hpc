@@ -1,0 +1,61 @@
+{
+  "allow_preliminary_optimization": true,
+  "approved": true,
+  "baseline_config": "configs/adaptive/mac_two_parameter_pilot_baseline.json",
+  "baseline_sha256": "922be47032454e25f13b34a04d7f296e482e83fdbadad886bc214056a9642a20",
+  "bo": {
+    "chunk_size": 128,
+    "fit_maxiter": 100,
+    "mc_samples": 128,
+    "torch_threads": 1
+  },
+  "budget": 24,
+  "campaign_id": "two-worker-2d-seed0-bo",
+  "concurrency": 2,
+  "data_class": "OPENEMS_PRELIMINARY",
+  "domain": {
+    "approved": true,
+    "variables": [
+      {
+        "lower": 2.0,
+        "name": "rail_width_mm",
+        "step": 0.025,
+        "unit": "mm",
+        "upper": 2.4
+      },
+      {
+        "lower": 0.5,
+        "name": "slot_gap_mm",
+        "step": 0.025,
+        "unit": "mm",
+        "upper": 0.75
+      }
+    ]
+  },
+  "environment_profile": {
+    "docker_image": "sha256:f12cefed2424eba22f157b68eb0891cd930bb419e6167aa1a313b84496da2d57",
+    "real_execution_enabled": true
+  },
+  "evaluator": "openems",
+  "label": "OPENEMS_PRELIMINARY",
+  "notes": "Prepared for a future local Docker two-worker comparison; no solver launched during preparation. OPENEMS_PRELIMINARY; physically_validated=false. Each policy uses the same seed-0 64-candidate pool and first six Sobol warmup points, with at most 24 attempts. Run bo_async, then sobol_fixed, then random_fixed; confirm each terminal state and cleanup before starting the next. Exploratory software approval only, not formal physical validation. Model, mesh, sampling and timeouts are unchanged from the two-parameter pilot.",
+  "objective_definition": "Maximize mean_field_enhancement from each candidate's own matched reference and silicon evaluations. This is a bounded preliminary integration trial, not physical validation.",
+  "objective_name": "mean_field_enhancement",
+  "on_model_error": "pause",
+  "policy": "bo_async",
+  "pool_size": 64,
+  "resources": {
+    "case_timeout_seconds": 7200,
+    "cpu_budget": 4,
+    "memory": "4g",
+    "memory_budget": "8g",
+    "reference_timeout_seconds": 1800,
+    "silicon_timeout_seconds": 5400,
+    "threads_per_evaluation": 2,
+    "timeout_seconds": 7200,
+    "workers": 2
+  },
+  "schema_version": 1,
+  "seed": 0,
+  "warmup": 6
+}

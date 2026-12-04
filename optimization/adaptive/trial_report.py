@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
 from adaptive.domain import generate_pool, parse_domain
 from adaptive.evaluator_bridge import freeze_input
+from adaptive.execution_epochs import execution_epochs
 from adaptive.state import journal_view, normalize_config, read_events
 
 
@@ -92,8 +94,14 @@ def write_trial_report(campaign: Path, execution: Path, out_dir: Path) -> None:
     if out_dir.exists() and any(out_dir.iterdir()):
         raise FileExistsError(f"{out_dir} already contains a report")
     out_dir.mkdir(parents=True, exist_ok=True)
-    rows = _evaluation_rows(campaign, execution)
-    summary = _summary(campaign, execution, rows)
+    run = campaign.parent
+    executions = execution_epochs(run) if (run / "epochs").exists() else [execution]
+    if execution.resolve() not in {path.resolve() for path in executions}:
+        raise ValueError("execution is not part of the campaign epochs")
+    rows = _evaluation_rows(campaign, execution, executions=executions)
+    summary = _summary(campaign, executions[-1], rows, executions=executions)
+    if len(executions) > 1:
+        summary.update(_epoch_summary(executions, rows))
     _write_json(out_dir / "summary.json", summary)
     _write_csv(out_dir / "evaluations.csv", rows)
     _write_plot(out_dir / "progress.png", rows)
@@ -104,6 +112,8 @@ def _summary(
     campaign: Path,
     execution: Path,
     rows: list[dict[str, object]],
+    *,
+    executions: list[Path],
 ) -> dict[str, object]:
     viewed = journal_view(campaign)
     identity = _read_object(execution / "identity.json")
@@ -140,8 +150,12 @@ def _summary(
         row.get("selection_reason") == "qlognei" and row.get("status") == "accepted"
         for row in rows
     )
-    attempts = sum(1 for path in execution.glob("cases/*/attempt-*/attempt.json") if path.is_file())
-    return {
+    attempts = sum(
+        path.is_file()
+        for epoch in executions
+        for path in epoch.glob("cases/*/attempt-*/attempt.json")
+    )
+    summary: dict[str, object] = {
         "accepted": viewed.get("accepted"),
         "attempts": attempts,
         "best_is_warmup": best_reason in {"shared_warmup", "warmup"},
@@ -166,8 +180,27 @@ def _summary(
         "terminal": viewed.get("terminal"),
     }
 
+    if identity.get("cpu_placement") is not None:
+        budget = identity.get("budget")
+        complete = (
+            type(budget) is int
+            and attempts == viewed.get("issued") == viewed.get("terminal") == budget
+            and viewed.get("pending") == 0
+            and not viewed.get("integrity_error")
+            and not stop.get("reason")
+        )
+        summary.update(
+            attempt_budget=budget,
+            comparison_status="complete" if complete else "incomplete",
+            cpu_placement=identity["cpu_placement"],
+            slurm_allocation=identity.get("slurm_allocation"),
+        )
+    return summary
 
-def _evaluation_rows(campaign: Path, execution: Path) -> list[dict[str, object]]:
+
+def _evaluation_rows(
+    campaign: Path, execution: Path, *, executions: list[Path],
+) -> list[dict[str, object]]:
     requests: list[dict[str, object]] = []
     results: dict[str, dict[str, object]] = {}
     for event in read_events(campaign):
@@ -183,7 +216,9 @@ def _evaluation_rows(campaign: Path, execution: Path) -> list[dict[str, object]]
             request_id = body.get("request_id")
             if isinstance(request_id, str):
                 results[request_id] = body
-    finished = _finished_times(execution)
+    continued = len(executions) > 1
+    finished_by_epoch = {path: _finished_times(path) for path in executions}
+    starts, exemptions = _epoch_audit(executions)
     rows: list[dict[str, object]] = []
     for request in requests:
         request_id = request.get("request_id")
@@ -203,14 +238,20 @@ def _evaluation_rows(campaign: Path, execution: Path) -> list[dict[str, object]]
                 observations = raw_count
         width = _named_parameter(request, "rail_width_mm")
         gap = _named_parameter(request, "slot_gap_mm")
-        timing = _attempt_timing(execution, request_id, finished.get(request_id))
+        epoch_number = 0
+        if continued:
+            index = _as_int(request.get("issued_index"))
+            epoch_number = max(i for i, threshold in enumerate(starts) if index >= threshold)
+            execution = executions[epoch_number]
+        finish = finished_by_epoch[execution].get(request_id)
+        timing = _attempt_timing(execution, request_id, finish)
         result_path = _result_path(execution, request_id)
         measured = status == "accepted"
         rows.append({
             "acquisition": _finite(request.get("acquisition")),
             "candidate_id": request.get("candidate_id"),
             "end": timing.get("end"),
-            "elapsed_seconds": _host_elapsed(execution, finished.get(request_id)),
+            "elapsed_seconds": _host_elapsed(execution, finish),
             "ey_mean_enhancement": (
                 _metric(result_path, "ey_mean_enhancement") if measured else None
             ),
@@ -232,7 +273,111 @@ def _evaluation_rows(campaign: Path, execution: Path) -> list[dict[str, object]]
             "wall_seconds": timing.get("wall_seconds"),
             "width_mm": width,
         })
+        if continued:
+            terminal = execution / "cases" / request_id / "attempt-001" / "daemon_terminal.json"
+            observed = finish if finish is not None else (
+                terminal.stat().st_mtime if terminal.is_file() else None
+            )
+            outcome = status
+            if request_id in exemptions:
+                outcome = "preemption_cancelled"
+            elif status != "accepted" and _read_object(terminal).get("status") == "cancelled":
+                outcome = "cancelled"
+            rows[-1].update(
+                execution_epoch=epoch_number,
+                outcome=outcome,
+                controller_attempt_seconds=_valid_interval(timing.get("start"), observed),
+                elapsed_seconds=_combined_elapsed(executions, epoch_number, observed),
+                calendar_elapsed_seconds=_valid_interval(
+                    _read_object(executions[0] / "state.json").get("started_at"), observed
+                ),
+            )
     return rows
+
+
+def _valid_interval(start: object, end: object) -> float | None:
+    value = _elapsed(start, end)
+    return value if value is not None and math.isfinite(value) and value >= 0 else None
+
+
+def _epoch_audit(executions: list[Path]) -> tuple[list[int], set[str]]:
+    starts = [0]
+    exclusions: set[str] = set()
+    for execution in executions[1:]:
+        audit = _read_object(execution / "identity.json").get("continuation")
+        if not isinstance(audit, dict):
+            raise ValueError("execution epoch is missing continuation evidence")
+        body = cast(dict[str, object], audit)
+        starts.append(_as_int(body.get("prior_issued")))
+        raw = body.get("new_preemption_cancellations")
+        if not isinstance(raw, list):
+            raise ValueError("execution epoch is missing preemption classifications")
+        exclusions.update(str(item) for item in cast(list[object], raw))
+    if starts != sorted(set(starts)):
+        raise ValueError("execution epoch boundaries are not increasing")
+    return starts, exclusions
+
+
+def _combined_elapsed(executions: list[Path], epoch: int, observed: float | None) -> float | None:
+    total = 0.0
+    for number, execution in enumerate(executions[:epoch + 1]):
+        state = _read_object(execution / "state.json")
+        end = observed if number == epoch else state.get("finished_at")
+        duration = _valid_interval(state.get("started_at"), end)
+        if duration is None:
+            return None
+        total += duration
+    return total
+
+
+def _epoch_summary(executions: list[Path], rows: list[dict[str, object]]) -> dict[str, object]:
+    epochs: list[dict[str, object]] = []
+    for i, execution in enumerate(executions):
+        state = _read_object(execution / "state.json")
+        identity = _read_object(execution / "identity.json")
+        group = [row for row in rows if row["execution_epoch"] == i]
+        outcomes: dict[str, int] = {}
+        costs: dict[str, float] = {}
+        unknown: dict[str, int] = {}
+        for row in group:
+            outcome = str(row["outcome"])
+            outcomes[outcome] = outcomes.get(outcome, 0) + 1
+            cost = _finite(row["controller_attempt_seconds"])
+            if cost is None:
+                unknown[outcome] = unknown.get(outcome, 0) + 1
+            else:
+                costs[outcome] = costs.get(outcome, 0.0) + cost
+        epochs.append({
+            "epoch": i,
+            "execution": str(execution),
+            "execution_id": identity.get("execution_id"),
+            "allocation": identity.get("slurm_allocation"),
+            "cpu_placement": identity.get("cpu_placement"),
+            "continuation": identity.get("continuation"),
+            "started_at": state.get("started_at"),
+            "finished_at": state.get("finished_at"),
+            "stop_reason": _read_object(execution / "stop.json").get("reason"),
+            "controller_active_seconds": _valid_interval(
+                state.get("started_at"), state.get("finished_at")
+            ),
+            "outcomes": outcomes,
+            "observed_attempt_seconds_by_outcome": costs,
+            "unknown_attempt_costs_by_outcome": unknown,
+        })
+    count = sum(row["outcome"] == "preemption_cancelled" for row in rows)
+    end = _finite(epochs[-1]["finished_at"])
+    active = _combined_elapsed(executions, len(executions) - 1, end)
+    return {
+        "epochs": epochs,
+        "elapsed_seconds": active,
+        "controller_active_seconds": active,
+        "calendar_elapsed_seconds": _valid_interval(epochs[0]["started_at"], end),
+        "preemption_cancelled": count,
+        "other_cancelled": sum(row["outcome"] == "cancelled" for row in rows),
+        "other_failed_or_ineligible": sum(
+            row["outcome"] in {"failure", "ineligible"} for row in rows
+        ),
+    }
 
 
 def _plot_group(reason: object) -> str | None:
@@ -289,6 +434,21 @@ def _markdown(summary: Mapping[str, object], rows: list[dict[str, object]]) -> s
         "## qLogNEI requests",
         "",
     ]
+    if "comparison_status" in summary:
+        lines.insert(
+            7, f"- Comparison status: {summary['comparison_status']} "
+            f"(attempt budget: {summary['attempt_budget']})",
+        )
+    if "epochs" in summary:
+        lines[15:15] = [
+            f"- Preemption cancellations: {summary['preemption_cancelled']}",
+            f"- Other cancellations: {summary['other_cancelled']}",
+            f"- Other failures or ineligible results: {summary['other_failed_or_ineligible']}",
+            f"- Controller active seconds across epochs: {summary['controller_active_seconds']}",
+            f"- Calendar seconds including between-allocation waits: "
+            f"{summary['calendar_elapsed_seconds']}",
+            "- Epoch allocations, outcomes and controller-observed costs are in summary.json.",
+        ]
     if not qlognei:
         lines.append("No qLogNEI request is in the journal.")
     for row in qlognei:
@@ -481,6 +641,11 @@ def _write_csv(path: Path, rows: list[dict[str, object]]) -> None:
         "end",
         "output",
     )
+    if any("execution_epoch" in row for row in rows):
+        fields += (
+            "execution_epoch", "outcome", "controller_attempt_seconds",
+            "elapsed_seconds", "calendar_elapsed_seconds",
+        )
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()

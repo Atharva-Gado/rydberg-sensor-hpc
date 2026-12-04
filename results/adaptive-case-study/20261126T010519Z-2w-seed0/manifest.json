@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "label": "OPENEMS_PRELIMINARY",
+  "physically_validated": false,
+  "export_repo_commit": "ba2549415aa107688c0a50d4a6e3190e01b23dcb",
+  "source_round": "20261126T010519Z-2w-seed0",
+  "seed": 0,
+  "budget_per_policy": 24,
+  "workers": 2,
+  "threads_per_worker": 2,
+  "warmup_count": 6,
+  "pool_size": 64,
+  "statement": "A single paired-seed, attempted-budget case study; not a physical optimum, statistical significance, or wall-clock speedup.",
+  "raw_evidence": "Original runs stay outside this compact export. Regeneration checks export integrity and recomputes statistics; it does not rerun the solver or independently validate raw field data.",
+  "policies": [
+    "bo_async",
+    "sobol_fixed"
+  ],
+  "runs": {
+    "bo_async": {
+      "source": "runs/adaptive-docker/20261126T010519Z-2w-seed0/bo",
+      "source_hashes": {
+        "campaign/events.jsonl": "4c40d18a7d00e7cecaf59b1b6e9bce248a5b544ed5c8f2824a0ed431c5c1d9a9",
+        "campaign/config.json": "a664acfa60cca2e0eeecae9133c714a2ee807fccb56ad46714a4c75f3d31b171",
+        "campaign/pool.json": "baee092406882b7b72ad465e47e0b9f3fe2d1af46f15faafd1b4080edb9ae8a0",
+        "campaign/provenance.json": "2514a837d7a08e81bfec65e5b160a0b181cec6f74965afd9f0d137fd92b5f990",
+        "execution/state.json": "e2a7aeced9e011372b21ce1cfd2b3cfd05bf7e1a3fbc3bdc9126532682f10118",
+        "execution/identity.json": "46f9e1219411495d98336035540e8567d84f0d92bbe4adf6a8e9603b60caf82d"
+      },
+      "elapsed_seconds": 43181.16815710068,
+      "status": "completed_with_failures",
+      "source_sha256": "880ec2671e46036edfdb5cf23f4cacf6047231bf0662c009292612fdb430be25",
+      "baseline_sha256": "64dbfbffc12700b9ba1bbebc570ea5ce69add52144353c12d3132e1f10bdda24",
+      "image_id": "sha256:f12cefed2424eba22f157b68eb0891cd930bb419e6167aa1a313b84496da2d57",
+      "algorithm_source_digest": "67ef1b515196a43a9c7909274dad6bb4c9fe4108b2d3bec321265d7a20b0c5ea",
+      "versions": {
+        "botorch": "0.18.1",
+        "gpytorch": "1.15.2",
+        "implementation": "CPython",
+        "matplotlib": "3.11.2",
+        "numpy": "2.5.4",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "python": "3.14.8",
+        "scipy": "1.18.1",
+        "torch": "2.15.0"
+      }
+    },
+    "sobol_fixed": {
+      "source": "runs/adaptive-docker/20261126T010519Z-2w-seed0/sobol",
+      "source_hashes": {
+        "campaign/events.jsonl": "6119ef2a594a59870696b83ef79a3d78f26a9028a9c9fedc1b10011cda771866",
+        "campaign/config.json": "8c0e15b2e26dffd1378216147b7ec3fd651d2599847ac3a9a1340553d88e2886",
+        "campaign/pool.json": "baee092406882b7b72ad465e47e0b9f3fe2d1af46f15faafd1b4080edb9ae8a0",
+        "campaign/provenance.json": "24db2674d7e0499a5aae814ba761da5323ed401f3ca5721d893c887582b7d6b3",
+        "execution/state.json": "9d19fbcee4c5484f8be2fcca566431fc3dcc32c9117f147a8f7c43f894e11849",
+        "execution/identity.json": "1a1139757ace601464c59e69c529196542967c8c791e8b4f54e91df013d7042d"
+      },
+      "elapsed_seconds": 40763.103337049484,
+      "status": "completed_with_failures",
+      "source_sha256": "880ec2671e46036edfdb5cf23f4cacf6047231bf0662c009292612fdb430be25",
+      "baseline_sha256": "64dbfbffc12700b9ba1bbebc570ea5ce69add52144353c12d3132e1f10bdda24",
+      "image_id": "sha256:f12cefed2424eba22f157b68eb0891cd930bb419e6167aa1a313b84496da2d57",
+      "algorithm_source_digest": "67ef1b515196a43a9c7909274dad6bb4c9fe4108b2d3bec321265d7a20b0c5ea",
+      "versions": {
+        "botorch": "0.18.1",
+        "gpytorch": "1.15.2",
+        "implementation": "CPython",
+        "matplotlib": "3.11.2",
+        "numpy": "2.5.4",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "python": "3.14.8",
+        "scipy": "1.18.1",
+        "torch": "2.15.0"
+      }
+    }
+  },
+  "files_sha256": {
+    "bo-config.json": "43a8f4abe036e9c2afd7333b8d56a3a5b266a41acc83097ecb7dbda634b867e3",
+    "evaluations.csv": "414b7731a527bb5bfa3126cebc555ebaa6a495da9d1dfc81119a820baec39877",
+    "pool.json": "d4755e992d36c955a17151ae8885a24dc4ff635e49ef2abd8ac974c8dc4d014e",
+    "sobol-config.json": "6d94b4f2f271cda89a8ce260ad1d8941057bfae813d6fbb171365d3557abd905"
+  }
+}

@@ -19,7 +19,7 @@ import time
 import uuid
 from collections.abc import Mapping
 from pathlib import Path
-from typing import cast
+from typing import TypedDict, cast
 
 from adaptive.docker_gateway import DockerGateway, DockerPaused
 from adaptive.singularity_worker import boot_id
@@ -77,7 +77,35 @@ def profile_config(document: Mapping[str, object], path: Path) -> dict[str, obje
     return cast(dict[str, object], result)
 
 
-def allocation(profile: Mapping[str, object], resources: Mapping[str, object]) -> list[int]:
+class CpuCore(TypedDict):
+    cpu: int
+    socket: int
+    core: int
+
+
+class CpuPlacement(TypedDict):
+    node: str
+    controller_cpus: list[int]
+    worker_groups: list[list[int]]
+    topology: list[CpuCore]
+
+
+def _topology_id(path: Path) -> int:
+    try:
+        value = path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(f"CPU topology is missing or unreadable: {path}") from exc
+    if not re.fullmatch(r"[0-9]+", value):
+        raise ValueError(f"invalid CPU topology value at {path}: {value!r}")
+    return int(value)
+
+
+def allocation(
+    profile: Mapping[str, object],
+    resources: Mapping[str, object],
+    *,
+    sysfs: Path = Path("/sys/devices/system/cpu"),
+) -> CpuPlacement:
     if sys.platform != "linux" or not os.environ.get("SLURM_JOB_ID"):
         raise ValueError("Singularity requires a Linux Slurm allocation; login nodes are refused")
     if os.environ.get("SLURM_JOB_NUM_NODES", "1") != "1":
@@ -85,7 +113,12 @@ def allocation(profile: Mapping[str, object], resources: Mapping[str, object]) -
     node = os.environ.get("SLURMD_NODENAME")
     if node not in {socket.gethostname(), socket.gethostname().split(".")[0]}:
         raise ValueError("not on the allocated compute node; use srun inside the allocation")
+    if not os.environ.get("SLURM_STEP_ID", "").isdigit():
+        raise ValueError("run in an explicitly CPU-bound srun step")
     affinity = sorted(os.sched_getaffinity(0))
+    task_cpus = int(os.environ.get("SLURM_CPUS_PER_TASK", "0"))
+    if len(affinity) > task_cpus:
+        raise ValueError("step affinity is wider than the Slurm CPU allocation; check binding")
     workers, threads = int(str(resources["workers"])), int(str(resources["threads_per_evaluation"]))
     reserve = int(str(profile.get("controller_cpus", 1)))
     reserve_memory = int(str(profile.get("controller_memory_mib", 2048)))
@@ -94,16 +127,12 @@ def allocation(profile: Mapping[str, object], resources: Mapping[str, object]) -
     needed = workers * threads
     if needed > int(str(resources["cpu_budget"])):
         raise ValueError("workers exceed CPU budget")
-    if needed + reserve > min(len(affinity), int(os.environ.get("SLURM_CPUS_PER_TASK", "0"))):
+    if needed + reserve > len(affinity):
         raise ValueError("allocation/affinity cannot fit workers plus controller reserve")
     if "SLURM_MEM_PER_NODE" in os.environ:
         available = int(os.environ["SLURM_MEM_PER_NODE"]) * 1024**2
     elif "SLURM_MEM_PER_CPU" in os.environ:
-        available = (
-            int(os.environ["SLURM_MEM_PER_CPU"])
-            * 1024**2
-            * int(os.environ.get("SLURM_CPUS_PER_TASK", "0"))
-        )
+        available = int(os.environ["SLURM_MEM_PER_CPU"]) * 1024**2 * task_cpus
     else:
         raise ValueError("Slurm allocation memory is unknown")
     budget = memory_bytes(str(resources["memory_budget"]))
@@ -111,7 +140,44 @@ def allocation(profile: Mapping[str, object], resources: Mapping[str, object]) -
         raise ValueError("workers exceed memory budget")
     if budget + reserve_memory * 1024**2 > available:
         raise ValueError("allocation memory cannot fit worker budget plus controller reserve")
-    return affinity[reserve : reserve + needed]
+    selected = affinity[: reserve + needed]
+    topology: list[CpuCore] = []
+    seen: dict[tuple[int, int], int] = {}
+    for cpu in selected:
+        path = sysfs / f"cpu{cpu}" / "topology"
+        package = _topology_id(path / "physical_package_id")
+        core = _topology_id(path / "core_id")
+        key = (package, core)
+        if key in seen:
+            raise ValueError(
+                f"physical core overlap: CPUs {seen[key]} and {cpu} share "
+                f"socket {package}, core {core}"
+            )
+        seen[key] = cpu
+        topology.append({"cpu": cpu, "socket": package, "core": core})
+    return {
+        "node": socket.gethostname(),
+        "controller_cpus": selected[:reserve],
+        "worker_groups": [
+            selected[offset : offset + threads] for offset in range(reserve, len(selected), threads)
+        ],
+        "topology": topology,
+    }
+
+
+SLURM_ALLOCATION_FIELDS = (
+    "SLURM_JOB_ID",
+    "SLURM_STEP_ID",
+    "SLURM_JOB_PARTITION",
+    "SLURM_JOB_NODELIST",
+    "SLURM_CPUS_PER_TASK",
+    "SLURM_MEM_PER_NODE",
+    "SLURM_MEM_PER_CPU",
+)
+
+
+def slurm_allocation_record() -> dict[str, str]:
+    return {key: os.environ[key] for key in SLURM_ALLOCATION_FIELDS if key in os.environ}
 
 
 def preflight(document: Mapping[str, object], *, inspect: bool) -> dict[str, object]:
@@ -131,10 +197,10 @@ def preflight(document: Mapping[str, object], *, inspect: bool) -> dict[str, obj
     limitations = list(gaps)
     if not local:
         limitations.append("SIF not present locally; expected digest has NOT been locally verified")
+    placement = None
     try:
-        cpus = allocation(profile, resources)
+        placement = allocation(profile, resources)
     except ValueError as exc:
-        cpus = []
         limitations.append(str(exc))
     executable = str(profile.get("executable", "singularity"))
     if shutil.which(executable) is None:
@@ -154,7 +220,11 @@ def preflight(document: Mapping[str, object], *, inspect: bool) -> dict[str, obj
         "sif": str(image),
         "sif_sha256": profile["sif_sha256"],
         "sif_locally_verified": local,
-        "worker_cpus": cpus,
+        "worker_cpus": []
+        if placement is None
+        else [cpu for group in placement["worker_groups"] for cpu in group],
+        "cpu_placement": placement,
+        "slurm_allocation": slurm_allocation_record(),
         "trial": trial,
         "solver_ran": False,
         "physically_validated": False,
@@ -176,8 +246,17 @@ class SingularityRuntime:
     ) -> None:
         self.root, self.profile, self.resources = root, dict(profile), dict(resources)
         self.cancel_only = cancel_only
-        self.cpus = [] if cancel_only else allocation(profile, resources)
+        self.placement = None if cancel_only else allocation(profile, resources)
+        self.slurm_allocation = slurm_allocation_record()
         if not cancel_only:
+            identity_path = self.root / "identity.json"
+            if identity_path.exists():
+                identity = read_object(identity_path)
+                self.require_frozen_placement(identity)
+                frozen = cast(dict[str, str], identity.get("slurm_allocation", {}))
+                job = frozen.get("SLURM_JOB_ID")
+                if not job or job != self.slurm_allocation.get("SLURM_JOB_ID"):
+                    raise DockerPaused("ordinary resume requires the execution's own allocation")
             problem = frozen_sif_problem(
                 {
                     "singularity_profile": profile,
@@ -186,6 +265,17 @@ class SingularityRuntime:
             )
             if problem is not None:
                 raise ValueError(problem)
+
+    def require_frozen_placement(self, identity: Mapping[str, object]) -> CpuPlacement:
+        frozen = identity.get("cpu_placement")
+        if frozen is None:
+            raise DockerPaused(
+                "legacy Singularity run has no frozen physical CPU placement; "
+                "new starts and resume are refused"
+            )
+        if self.placement is None or frozen != self.placement:
+            raise DockerPaused("current CPU placement differs from the frozen execution")
+        return self.placement
 
     def record(self, identifier: str) -> Path:
         if not re.fullmatch(r"[0-9a-f]{32}", identifier):
@@ -222,9 +312,9 @@ class SingularityRuntime:
             item = read_object(path)
             if item.get("removed") is not True:
                 busy.update(cast(list[int], item["cpus"]))
-        count = int(str(self.resources["threads_per_evaluation"]))
-        cpus = [cpu for cpu in self.cpus if cpu not in busy][:count]
-        if len(cpus) != count:
+        placement = self.require_frozen_placement(read_object(self.root / "identity.json"))
+        cpus = next((group for group in placement["worker_groups"] if busy.isdisjoint(group)), None)
+        if cpus is None:
             raise DockerPaused("process slots remain occupied; refusing duplicate work")
         command = [
             str(self.profile.get("executable", "singularity")),
@@ -255,6 +345,8 @@ class SingularityRuntime:
                 "labels": labels,
                 "command": command,
                 "cpus": cpus,
+                "cpu_topology": [core for core in placement["topology"] if core["cpu"] in cpus],
+                "slurm_allocation": slurm_allocation_record(),
                 "work": str(work),
                 "status": "created",
                 "host": socket.gethostname(),
@@ -272,6 +364,15 @@ class SingularityRuntime:
         item = self.load_record(container_id)
         if item["status"] != "created":
             raise DockerPaused("process already launched or launch is uncertain")
+        placement = self.require_frozen_placement(read_object(self.root / "identity.json"))
+        try:
+            current = allocation(self.profile, self.resources)
+        except ValueError as exc:
+            raise DockerPaused(str(exc)) from exc
+        if current != placement or item.get("cpus") not in placement["worker_groups"]:
+            raise DockerPaused("CPU placement changed before launch")
+        if item.get("slurm_job_id") != os.environ.get("SLURM_JOB_ID"):
+            raise DockerPaused("recorded launch belongs to another Slurm allocation")
         item["status"] = "launching"
         save(path, item)  # Crash here stays unknown, never relaunches.
         worker = self.root.parent / "source" / "singularity_worker.py"
@@ -304,9 +405,11 @@ class SingularityRuntime:
         if item.get("exit_code") is not None and item.get("group_reaped") is True:
             return {"status": "exited", "running": False, "exit_code": item["exit_code"]}
         if owned_group(item):
-            if item.get("slurm_job_id") != os.environ.get("SLURM_JOB_ID") or not set(
-                cast(list[int], item["cpus"])
-            ).issubset(self.cpus):
+            if (
+                item.get("slurm_job_id") != os.environ.get("SLURM_JOB_ID")
+                or self.placement is None
+                or item.get("cpus") not in self.placement["worker_groups"]
+            ):
                 raise DockerPaused("active process belongs to another allocation/affinity")
             return {"status": "running", "running": True, "exit_code": None}
         raise DockerPaused("owned process cannot be confirmed on this host/boot; slot retained")
@@ -366,10 +469,14 @@ class SingularityGateway(DockerGateway):
 
 
 def freeze_transport(gateway: DockerGateway) -> dict[str, object]:
-    runtime = cast(SingularityRuntime, gateway.docker)
+    runtime = gateway.docker
     target = gateway.source_dir / "singularity_worker.py"
     shutil.copyfile(Path(__file__).with_name("singularity_worker.py"), target)
-    return {"singularity_profile": runtime.profile, "transport_sha256": digest(target)}
+    profile = cast(SingularityRuntime, runtime).profile
+    record: dict[str, object] = {"singularity_profile": profile, "transport_sha256": digest(target)}
+    if isinstance(runtime, SingularityRuntime):
+        record.update(cpu_placement=runtime.placement, slurm_allocation=runtime.slurm_allocation)
+    return record
 
 
 def transport_problem(gateway: DockerGateway, identity: Mapping[str, object]) -> str | None:

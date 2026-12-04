@@ -149,6 +149,17 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         help="stop new work after this many unqualified evaluations",
     )
+    integration_continue = subparsers.add_parser(
+        "integration-continue",
+        help="continue a settled Slurm run after preemption or a failure guard stop",
+    )
+    integration_continue.add_argument("--run", type=Path, required=True)
+    previous_job = integration_continue.add_mutually_exclusive_group(required=True)
+    previous_job.add_argument("--preempted-job")
+    previous_job.add_argument("--guard-stopped-job")
+    integration_continue.add_argument("--new-failure-limit", type=int)
+    integration_continue.add_argument("--preempted-request", action="append", default=[])
+    integration_continue.add_argument("--dry-run", action="store_true")
     integration_cancel = subparsers.add_parser(
         "integration-cancel",
         help="cancel only containers owned by a real or fixture Docker execution",
@@ -414,6 +425,18 @@ def _dispatch(args: argparse.Namespace) -> int:
                 if problem:
                     raise PreflightError(problem)
             return prepare_or_run(args, _drive)
+        if args.command == "integration-continue":
+            from adaptive.singularity_recovery import recover
+
+            return recover(args, _drive)
+        if (
+            args.command in {"integration-resume", "integration-cancel", "integration-status"}
+            and args.run is not None
+            and (args.run / "epochs").exists()
+        ):
+            from adaptive.execution_epochs import execution_epochs
+
+            args.execution = execution_epochs(args.run)[-1]
         if (args.command in {"integration-resume", "integration-cancel"}
                 or (args.command in {"integration-status", "integration-report"}
                     and args.backend is not None)):
@@ -981,6 +1004,7 @@ def _load_fixture_gateway(
     runtime: Any | None = None,
     *,
     cancel_only: bool = False,
+    campaign: Path | None = None,
 ) -> tuple[Any, dict[str, object]]:
     from adaptive.docker_gateway import (
         DockerGateway,
@@ -1026,7 +1050,7 @@ def _load_fixture_gateway(
 
         gateway_type = SingularityGateway
         profile = cast(dict[str, object], identity["singularity_profile"])
-        campaign_config = _campaign_document(execution.parent / "campaign")
+        campaign_config = _campaign_document(campaign or execution.parent / "campaign")
         if campaign_config is None:
             raise RuntimeError("frozen campaign is missing")
         resources = cast(dict[str, object], campaign_config["resources"])
@@ -1112,7 +1136,7 @@ def _integration_resume(
         runtime = _docker_runtime()
         if runtime is None:
             return 2
-    gateway, _state = _load_fixture_gateway(execution, runtime)
+    gateway, _state = _load_fixture_gateway(execution, runtime, campaign=campaign)
     if runtime is None:
         runtime = gateway.docker
     mode_problem = _mode_problem(
@@ -1146,7 +1170,9 @@ def _integration_cancel(
         runtime = _docker_runtime()
         if runtime is None:
             return 2
-    gateway, _state = _load_fixture_gateway(execution, runtime, cancel_only=True)
+    gateway, _state = _load_fixture_gateway(
+        execution, runtime, cancel_only=True, campaign=campaign
+    )
     if runtime is None:
         runtime = gateway.docker
     baseline = _stored_baseline(execution)

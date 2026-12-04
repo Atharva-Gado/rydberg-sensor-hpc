@@ -1,5 +1,11 @@
 # Bounded Mac openEMS adaptive trial
 
+> Closeout: the later real two-worker BO/Sobol case is complete. See
+> [the final report](../report/adaptive-comparison/20261126T010519Z-2w-seed0/report.md)
+> and [the handoff guide](ADAPTIVE_SEARCH.md#final-case-study-handoff).
+> Commands below describe historical experiments, not a checklist to rerun.
+
+
 > Historical experiment record, not the new-user Quick Start. The local single-worker
 > Docker loop and fifteen-point comparison are complete. Use
 > [ADAPTIVE_SEARCH.md](ADAPTIVE_SEARCH.md) for current commands and offline reproduce.

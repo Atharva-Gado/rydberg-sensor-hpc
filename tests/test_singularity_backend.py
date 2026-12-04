@@ -25,6 +25,7 @@ from adaptive.scheduler_loop import (
     reopen_execution,
 )
 from adaptive.singularity_gateway import (
+    CpuPlacement,
     SingularityGateway,
     SingularityRuntime,
     allocation,
@@ -35,6 +36,17 @@ from adaptive.singularity_gateway import (
 from adaptive.state import create_campaign, journal_view
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def fixture_placement(groups: list[list[int]]) -> CpuPlacement:
+    return {
+        "node": socket.gethostname(),
+        "controller_cpus": [99],
+        "worker_groups": groups,
+        "topology": [
+            {"cpu": cpu, "socket": 0, "core": cpu} for group in [[99], *groups] for cpu in group
+        ],
+    }
 
 
 class SoftwareRuntime(FakeRuntime):
@@ -105,10 +117,12 @@ class SingularityTests(unittest.TestCase):
         with (
             patch("sys.platform", "linux"),
             patch("os.sched_getaffinity", return_value=set(range(5)), create=True),
+            patch("adaptive.singularity_gateway._topology_id", side_effect=range(10)),
             patch.dict(
                 os.environ,
                 {
                     "SLURM_JOB_ID": "1",
+                    "SLURM_STEP_ID": "0",
                     "SLURMD_NODENAME": socket.gethostname(),
                     "SLURM_CPUS_PER_TASK": "5",
                     "SLURM_MEM_PER_NODE": "10240",
@@ -116,9 +130,9 @@ class SingularityTests(unittest.TestCase):
                 clear=True,
             ),
         ):
-            self.assertEqual(allocation(profile, resources), [1, 2, 3, 4])
+            self.assertEqual(allocation(profile, resources)["worker_groups"], [[1, 2], [3, 4]])
             with patch.dict(os.environ, {"SLURM_CPUS_PER_TASK": "4"}):
-                with self.assertRaisesRegex(ValueError, "allocation/affinity"):
+                with self.assertRaisesRegex(ValueError, "affinity"):
                     allocation(profile, resources)
             with patch.dict(os.environ, {"SLURM_MEM_PER_NODE": "8192"}):
                 with self.assertRaisesRegex(ValueError, "allocation memory"):
@@ -134,10 +148,13 @@ class SingularityTests(unittest.TestCase):
             sif.write_bytes(b"image")
             profile: dict[str, object] = {"sif": str(sif), "sif_sha256": digest(sif)}
             resources = {"threads_per_evaluation": 2, "memory": "4g"}
-            with patch("adaptive.singularity_gateway.allocation", return_value=[1, 2, 3, 4]):
+            placement = fixture_placement([[1, 2], [3, 4]])
+            with patch("adaptive.singularity_gateway.allocation", return_value=placement):
                 runtime = SingularityRuntime(root / "execution", profile, resources)
             runtime.root.mkdir(parents=True)
-            (runtime.root / "identity.json").write_text(json.dumps({"execution_id": "test"}))
+            (runtime.root / "identity.json").write_text(
+                json.dumps({"execution_id": "test", "cpu_placement": placement})
+            )
             work = root / "work"
             work.mkdir()
             argv = [
@@ -172,9 +189,24 @@ class SingularityTests(unittest.TestCase):
             self.assertIn(f"{root}/source:/repo:ro", command)
             self.assertIn("OMP_NUM_THREADS=2", command)
             self.assertEqual(item["cpus"], [1, 2])
-            with patch("subprocess.Popen", side_effect=OSError("injected launch interruption")):
+            with (
+                patch(
+                    "adaptive.singularity_gateway.allocation", side_effect=ValueError("bad sysfs")
+                ),
+                patch("subprocess.Popen", side_effect=AssertionError("unexpected launch")),
+            ):
+                with self.assertRaisesRegex(DockerPaused, "bad sysfs"):
+                    runtime.start_container(identifier)
+            self.assertEqual(read_object(runtime.record(identifier))["status"], "created")
+            with (
+                patch("adaptive.singularity_gateway.allocation", return_value=placement),
+                patch(
+                    "subprocess.Popen", side_effect=OSError("injected launch interruption")
+                ) as launch,
+            ):
                 with self.assertRaises(OSError):
                     runtime.start_container(identifier)
+                self.assertEqual(launch.call_args.args[0][:3], ["taskset", "-c", "1,2"])
             with self.assertRaises(DockerPaused):
                 runtime.start_container(identifier)
             self.assertEqual(
@@ -393,7 +425,10 @@ class SingularityTests(unittest.TestCase):
                 for name, pid in (("target", 1001), ("other", 1002)):
                     run = root / name
                     run.mkdir()
-                    with patch("adaptive.singularity_gateway.allocation", return_value=[0]):
+                    with patch(
+                        "adaptive.singularity_gateway.allocation",
+                        return_value=fixture_placement([[0]]),
+                    ):
                         runtime = SingularityRuntime(
                             run / "execution",
                             profile,
@@ -444,6 +479,10 @@ class SingularityTests(unittest.TestCase):
                     ),
                     patch("os.killpg", side_effect=finish) as signal_group,
                     patch("subprocess.Popen", side_effect=AssertionError("unexpected launch")),
+                    patch(
+                        "adaptive.singularity_gateway.allocation",
+                        side_effect=AssertionError("cancel checked topology"),
+                    ),
                     patch(
                         "adaptive.singularity_gateway.digest",
                         side_effect=read_cancel_digest,

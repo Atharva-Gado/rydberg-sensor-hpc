@@ -2,16 +2,46 @@
 
 This project connects openEMS reference/silicon evaluations to a finite-pool
 Gaussian-process / qLogNEI search. The local Docker closed loop is implemented
-and has been exercised with real preliminary evaluations on one worker.
+and has completed real two-worker preliminary BO and fixed-Sobol campaigns.
 The fifteen-point width/gap table and its three-policy offline comparison are
 complete. Formal physical interpretation, parameter approval and sensitivity
 studies remain research questions for Nick/Jackson; they are separate from
 whether the software is implemented.
 
-On the current table, **BO did not beat the baselines**: median Best@6 is
+On the historical fifteen-point offline table, **BO did not beat the baselines**: median Best@6 is
 6.438340 for BO, 6.623231 for fixed Sobol and 6.438340 for random search.
 The maximum 6.623231 at 2.3 × 0.625 mm came from fixed collection. These are
 `OPENEMS_PRELIMINARY` numerical results, `physically_validated=false`.
+
+## Final adaptive-search case study
+
+**Question:** with a fixed simulation-attempt budget, can result-guided selection
+find a higher-scoring design than a predetermined design list? Both policies use
+dynamic refill; this comparison isolates search policy, not fixed-batch scheduling.
+
+| Real two-worker policy | Attempts | Accepted / failed | Best mean enhancement |
+| --- | ---: | ---: | ---: |
+| Adaptive BO | 24 | 22 / 2 | 7.209920 |
+| Fixed Sobol | 24 | 21 / 3 | 6.607536 |
+
+BO's best accepted score was **9.1% higher in this single paired-seed case**.
+The candidate pool, warmup parameter list, model, image and configured resources
+match. Actual failures differ and remain in the attempted budget. This is not a
+statistical-significance, physical-optimum, fewer-evaluations or speedup claim.
+Random was not run for this case; it is not required to regenerate these two runs.
+
+[Methods, evidence and limitations](report/adaptive-comparison/20261126T010519Z-2w-seed0/report.md) ·
+[Figure](report/adaptive-comparison/20261126T010519Z-2w-seed0/comparison.png) ·
+[Compact frozen data](results/adaptive-case-study/20261126T010519Z-2w-seed0/manifest.json)
+
+Regenerate the case-study tables without Docker or original runs:
+
+```bash
+python3 scripts/summarize_adaptive_case.py --out /tmp/rydberg-case-NEW
+```
+
+This recomputes the final BO/Sobol statistics from exported observations. It does
+not replay BO, refit a GP, rerun openEMS or replace the older fifteen-point study.
 
 ## Install and reproduce without Docker
 
@@ -97,9 +127,11 @@ search uses `integration-run`.
 
 ## Scope and handoff
 
-- Verified real adaptive execution: **local Docker, ARM64, one worker**.
-- Multi-worker scheduling/ask-tell behavior has software/fixture coverage;
-  a real multi-worker adaptive performance benchmark is not completed.
+- Verified local operation: **Docker ARM64, two workers**, with the matched-budget
+  BO/Sobol score comparison above. No clean wall-clock scaling benefit is claimed.
+- Euler/Singularity: operator-reported single-case smoke passed; the two-worker
+  pilot failed with 0/8 accepted. First/last supplied logs show silicon timeouts.
+  This deployment is not ready for formal multi-worker results; see the Euler guide.
 - No CHTC/Apptainer/HTCondor/SSH adaptive backend is implemented or verified.
   A Docker command or `--cluster` label is not remote submission.
 - Euler FAKE and `slurm/` remain optional development tools, not required steps
@@ -119,5 +151,4 @@ Historical comparison CSVs/figures may accompany them. Raw `runs/`, generated
 `analysis/`, audit trees, venvs and local settings are not required for offline
 reproduction and should not be duplicated into another bundle or search package.
 
-Euler Singularity preparation (local software fixtures only; no Euler execution
-claim): [setup and staged validation](docs/EULER_ADAPTIVE.md). Docker remains supported.
+Euler Singularity implementation and staged execution evidence: [setup and staged validation](docs/EULER_ADAPTIVE.md). Docker remains supported.

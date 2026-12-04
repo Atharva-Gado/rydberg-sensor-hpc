@@ -1,0 +1,620 @@
+{
+  "candidates": [
+    {
+      "candidate_id": "c0000",
+      "index": 0,
+      "parameters": [
+        2.2,
+        0.65
+      ]
+    },
+    {
+      "candidate_id": "c0001",
+      "index": 1,
+      "parameters": [
+        2.225,
+        0.5
+      ]
+    },
+    {
+      "candidate_id": "c0002",
+      "index": 2,
+      "parameters": [
+        2.375,
+        0.725
+      ]
+    },
+    {
+      "candidate_id": "c0003",
+      "index": 3,
+      "parameters": [
+        2.05,
+        0.575
+      ]
+    },
+    {
+      "candidate_id": "c0004",
+      "index": 4,
+      "parameters": [
+        2.075,
+        0.75
+      ]
+    },
+    {
+      "candidate_id": "c0005",
+      "index": 5,
+      "parameters": [
+        2.35,
+        0.6
+      ]
+    },
+    {
+      "candidate_id": "c0006",
+      "index": 6,
+      "parameters": [
+        2.3,
+        0.675
+      ]
+    },
+    {
+      "candidate_id": "c0007",
+      "index": 7,
+      "parameters": [
+        2.125,
+        0.55
+      ]
+    },
+    {
+      "candidate_id": "c0008",
+      "index": 8,
+      "parameters": [
+        2.1,
+        0.7
+      ]
+    },
+    {
+      "candidate_id": "c0009",
+      "index": 9,
+      "parameters": [
+        2.275,
+        0.575
+      ]
+    },
+    {
+      "candidate_id": "c0010",
+      "index": 10,
+      "parameters": [
+        2.325,
+        0.625
+      ]
+    },
+    {
+      "candidate_id": "c0011",
+      "index": 11,
+      "parameters": [
+        2.05,
+        0.525
+      ]
+    },
+    {
+      "candidate_id": "c0012",
+      "index": 12,
+      "parameters": [
+        2.025,
+        0.675
+      ]
+    },
+    {
+      "candidate_id": "c0013",
+      "index": 13,
+      "parameters": [
+        2.35,
+        0.55
+      ]
+    },
+    {
+      "candidate_id": "c0014",
+      "index": 14,
+      "parameters": [
+        2.2,
+        0.725
+      ]
+    },
+    {
+      "candidate_id": "c0015",
+      "index": 15,
+      "parameters": [
+        2.175,
+        0.6
+      ]
+    },
+    {
+      "candidate_id": "c0016",
+      "index": 16,
+      "parameters": [
+        2.15,
+        0.725
+      ]
+    },
+    {
+      "candidate_id": "c0017",
+      "index": 17,
+      "parameters": [
+        2.225,
+        0.625
+      ]
+    },
+    {
+      "candidate_id": "c0018",
+      "index": 18,
+      "parameters": [
+        2.375,
+        0.675
+      ]
+    },
+    {
+      "candidate_id": "c0019",
+      "index": 19,
+      "parameters": [
+        2.0,
+        0.55
+      ]
+    },
+    {
+      "candidate_id": "c0020",
+      "index": 20,
+      "parameters": [
+        2.075,
+        0.625
+      ]
+    },
+    {
+      "candidate_id": "c0021",
+      "index": 21,
+      "parameters": [
+        2.3,
+        0.525
+      ]
+    },
+    {
+      "candidate_id": "c0022",
+      "index": 22,
+      "parameters": [
+        2.25,
+        0.7
+      ]
+    },
+    {
+      "candidate_id": "c0023",
+      "index": 23,
+      "parameters": [
+        2.125,
+        0.6
+      ]
+    },
+    {
+      "candidate_id": "c0024",
+      "index": 24,
+      "parameters": [
+        2.15,
+        0.675
+      ]
+    },
+    {
+      "candidate_id": "c0025",
+      "index": 25,
+      "parameters": [
+        2.275,
+        0.525
+      ]
+    },
+    {
+      "candidate_id": "c0026",
+      "index": 26,
+      "parameters": [
+        2.325,
+        0.725
+      ]
+    },
+    {
+      "candidate_id": "c0027",
+      "index": 27,
+      "parameters": [
+        2.1,
+        0.6
+      ]
+    },
+    {
+      "candidate_id": "c0028",
+      "index": 28,
+      "parameters": [
+        2.025,
+        0.7
+      ]
+    },
+    {
+      "candidate_id": "c0029",
+      "index": 29,
+      "parameters": [
+        2.4,
+        0.575
+      ]
+    },
+    {
+      "candidate_id": "c0030",
+      "index": 30,
+      "parameters": [
+        2.25,
+        0.65
+      ]
+    },
+    {
+      "candidate_id": "c0031",
+      "index": 31,
+      "parameters": [
+        2.175,
+        0.5
+      ]
+    },
+    {
+      "candidate_id": "c0032",
+      "index": 32,
+      "parameters": [
+        2.175,
+        0.7
+      ]
+    },
+    {
+      "candidate_id": "c0033",
+      "index": 33,
+      "parameters": [
+        2.25,
+        0.575
+      ]
+    },
+    {
+      "candidate_id": "c0034",
+      "index": 34,
+      "parameters": [
+        2.4,
+        0.65
+      ]
+    },
+    {
+      "candidate_id": "c0035",
+      "index": 35,
+      "parameters": [
+        2.025,
+        0.5
+      ]
+    },
+    {
+      "candidate_id": "c0036",
+      "index": 36,
+      "parameters": [
+        2.1,
+        0.675
+      ]
+    },
+    {
+      "candidate_id": "c0037",
+      "index": 37,
+      "parameters": [
+        2.325,
+        0.55
+      ]
+    },
+    {
+      "candidate_id": "c0038",
+      "index": 38,
+      "parameters": [
+        2.275,
+        0.75
+      ]
+    },
+    {
+      "candidate_id": "c0039",
+      "index": 39,
+      "parameters": [
+        2.15,
+        0.6
+      ]
+    },
+    {
+      "candidate_id": "c0040",
+      "index": 40,
+      "parameters": [
+        2.125,
+        0.625
+      ]
+    },
+    {
+      "candidate_id": "c0041",
+      "index": 41,
+      "parameters": [
+        2.25,
+        0.525
+      ]
+    },
+    {
+      "candidate_id": "c0042",
+      "index": 42,
+      "parameters": [
+        2.3,
+        0.7
+      ]
+    },
+    {
+      "candidate_id": "c0043",
+      "index": 43,
+      "parameters": [
+        2.075,
+        0.575
+      ]
+    },
+    {
+      "candidate_id": "c0044",
+      "index": 44,
+      "parameters": [
+        2.0,
+        0.725
+      ]
+    },
+    {
+      "candidate_id": "c0045",
+      "index": 45,
+      "parameters": [
+        2.375,
+        0.625
+      ]
+    },
+    {
+      "candidate_id": "c0046",
+      "index": 46,
+      "parameters": [
+        2.225,
+        0.65
+      ]
+    },
+    {
+      "candidate_id": "c0047",
+      "index": 47,
+      "parameters": [
+        2.15,
+        0.55
+      ]
+    },
+    {
+      "candidate_id": "c0048",
+      "index": 48,
+      "parameters": [
+        2.175,
+        0.675
+      ]
+    },
+    {
+      "candidate_id": "c0049",
+      "index": 49,
+      "parameters": [
+        2.2,
+        0.55
+      ]
+    },
+    {
+      "candidate_id": "c0050",
+      "index": 50,
+      "parameters": [
+        2.35,
+        0.725
+      ]
+    },
+    {
+      "candidate_id": "c0051",
+      "index": 51,
+      "parameters": [
+        2.025,
+        0.625
+      ]
+    },
+    {
+      "candidate_id": "c0052",
+      "index": 52,
+      "parameters": [
+        2.05,
+        0.7
+      ]
+    },
+    {
+      "candidate_id": "c0053",
+      "index": 53,
+      "parameters": [
+        2.325,
+        0.6
+      ]
+    },
+    {
+      "candidate_id": "c0054",
+      "index": 54,
+      "parameters": [
+        2.275,
+        0.65
+      ]
+    },
+    {
+      "candidate_id": "c0055",
+      "index": 55,
+      "parameters": [
+        2.1,
+        0.525
+      ]
+    },
+    {
+      "candidate_id": "c0056",
+      "index": 56,
+      "parameters": [
+        2.125,
+        0.75
+      ]
+    },
+    {
+      "candidate_id": "c0057",
+      "index": 57,
+      "parameters": [
+        2.3,
+        0.6
+      ]
+    },
+    {
+      "candidate_id": "c0058",
+      "index": 58,
+      "parameters": [
+        2.35,
+        0.675
+      ]
+    },
+    {
+      "candidate_id": "c0059",
+      "index": 59,
+      "parameters": [
+        2.075,
+        0.525
+      ]
+    },
+    {
+      "candidate_id": "c0060",
+      "index": 60,
+      "parameters": [
+        2.05,
+        0.65
+      ]
+    },
+    {
+      "candidate_id": "c0061",
+      "index": 61,
+      "parameters": [
+        2.375,
+        0.5
+      ]
+    },
+    {
+      "candidate_id": "c0062",
+      "index": 62,
+      "parameters": [
+        2.225,
+        0.7
+      ]
+    },
+    {
+      "candidate_id": "c0063",
+      "index": 63,
+      "parameters": [
+        2.2,
+        0.575
+      ]
+    }
+  ],
+  "generation": {
+    "bounds": [
+      [
+        2.0,
+        2.4
+      ],
+      [
+        0.5,
+        0.75
+      ]
+    ],
+    "cardinality": 187,
+    "draws": 64,
+    "method": "scrambled_sobol",
+    "names": [
+      "rail_width_mm",
+      "slot_gap_mm"
+    ],
+    "pool_size": 64,
+    "random_order_seed": 7919,
+    "scramble": true,
+    "seed": 0,
+    "units": [
+      "mm",
+      "mm"
+    ]
+  },
+  "names": [
+    "rail_width_mm",
+    "slot_gap_mm"
+  ],
+  "random_order_ids": [
+    "c0050",
+    "c0041",
+    "c0043",
+    "c0042",
+    "c0013",
+    "c0026",
+    "c0021",
+    "c0029",
+    "c0046",
+    "c0027",
+    "c0063",
+    "c0012",
+    "c0014",
+    "c0034",
+    "c0028",
+    "c0055",
+    "c0010",
+    "c0035",
+    "c0025",
+    "c0038",
+    "c0044",
+    "c0053",
+    "c0052",
+    "c0009",
+    "c0049",
+    "c0006",
+    "c0020",
+    "c0039",
+    "c0007",
+    "c0033",
+    "c0031",
+    "c0032",
+    "c0011",
+    "c0022",
+    "c0051",
+    "c0024",
+    "c0060",
+    "c0008",
+    "c0062",
+    "c0016",
+    "c0036",
+    "c0018",
+    "c0058",
+    "c0030",
+    "c0059",
+    "c0017",
+    "c0057",
+    "c0061",
+    "c0040",
+    "c0054",
+    "c0048",
+    "c0047",
+    "c0019",
+    "c0015",
+    "c0037",
+    "c0023",
+    "c0056",
+    "c0045"
+  ],
+  "table_digest": "90812d230570cac6f354998382f31eace24a4b199e04725ea5fea96d85bf06ca",
+  "units": [
+    "mm",
+    "mm"
+  ],
+  "warmup_ids": [
+    "c0000",
+    "c0001",
+    "c0002",
+    "c0003",
+    "c0004",
+    "c0005"
+  ]
+}

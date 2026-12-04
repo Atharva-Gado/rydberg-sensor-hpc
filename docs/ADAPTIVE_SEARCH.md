@@ -2,9 +2,43 @@
 
 The adaptive package chooses candidates from completed observations and pending
 coordinates. The high-level local Docker path connects it to the existing
-campaign executor and real preliminary openEMS evaluations. One-worker real
-closed-loop operation and the fifteen-point comparison are complete. Formal
+campaign executor and real preliminary openEMS evaluations. Real two-worker BO/Sobol campaigns and the historical fifteen-point comparison are complete. Formal
 physical parameters/objectives remain subject to team research approval.
+
+## Final case-study handoff
+
+Start with the [final report](../report/adaptive-comparison/20261126T010519Z-2w-seed0/report.md). The frozen export contains
+48 attempted evaluations: BO 22 accepted / 2 failed and Sobol 21 / 3.
+Their best accepted scores are 7.209920 and 6.607536. Both use two workers,
+two threads / 4 GiB per worker, 64 identical candidates, seed 0, six identical
+warmup **designs**, and 24 attempts. Sobol's first warmup failed, so the initial
+accepted observations are not identical.
+
+To regenerate summary.json, summary.csv and the prefix curve data:
+
+```bash
+python3 scripts/summarize_adaptive_case.py --out /tmp/rydberg-case-NEW
+```
+
+This standard-library command verifies export digests and recomputes statistics;
+it needs no venv, Docker, raw runs, GP or solver. Existing outputs are refused.
+It is separate from `reproduce`, which reruns the historical fifteen-point offline
+policy comparison. The committed comparison figure is a reviewed static artifact;
+the command exports `best-vs-attempt.csv` for independent replotting.
+
+Raw runs stay under ignored `runs/` on the operator machine. To regenerate one
+raw-run report, use `integration-report --run RUN_ROOT --out NEW_REPORT`.
+To run a **new** experiment, follow doctor/dry-run/run below, choose new run paths,
+and explicitly configure the installed image and resources. Do not edit or resume
+a historical campaign under changed code, image, package versions or resources.
+Historical six-/eight-/24-attempt configs are experimental presets, not instructions
+to run every experiment again. No additional run is needed for this closeout.
+
+The published evidence is an exploratory case study, not a claim that every teammate
+can already run on any cluster. Docker is the verified multi-worker runtime.
+Euler has a working single-run path but a failed multi-worker pilot; CHTC remains
+an unverified site-specific integration. Separate reporting scope from these
+optional future deployments.
 
 ## Install, see results and reproduce
 
@@ -229,6 +263,6 @@ opt-in allows exploratory training with `physically_validated=false`.
 | Chenchen | The real allocation and queue launch. `SLURM_CPUS_PER_TASK` has to come from that allocation. |
 | Instructor / team | Whether the course still requires a separate C++/OpenMP/CUDA timing study. This Python controller does not claim to be that study. Synthetic concurrency is not an openEMS or CUDA speedup. |
 
-Do not invent those bounds or a uniformity cutoff in the config. The historical trial document separates software fixtures from actual preliminary measurements. Local single-worker Docker execution is verified; a real multi-worker adaptive benchmark and CHTC/Apptainer integration are not. Euler FAKE and slurm/ are optional development tools, not prerequisites for this workflow.
+Do not invent those bounds or a uniformity cutoff in the config. The historical trial document separates software fixtures from actual preliminary measurements. Local two-worker Docker operation and a one-seed score comparison are verified. Clean parallel speedup and CHTC/Apptainer integration are not verified. Euler FAKE and slurm/ are optional development tools, not prerequisites for this workflow.
 
 The campaign-controller join, preliminary opt-in, and injected refill demo are described in `docs/INTEGRATION.md`. That path is separate from the synthetic studies recorded here.

@@ -7,6 +7,7 @@ and is the only writer that calls tell. Fixed-workload campaigns do not use it.
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import importlib
 import json
 import re
@@ -15,7 +16,7 @@ import time
 import uuid
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any, Protocol, TextIO, cast
 
 from adaptive.docker_gateway import (
     EVALUATOR_PIPELINE,
@@ -36,6 +37,7 @@ from adaptive.evaluator_bridge import (
     parse_evaluator_result,
     tell_envelope,
 )
+from adaptive.execution_epochs import execution_epochs, take_execution_lock
 from adaptive.serialize import dumps, sha256_file, sha256_json
 from adaptive.state import (
     ask,
@@ -188,6 +190,7 @@ class AdaptiveSession:
         *,
         data_origin: str,
         gateway: InjectedGateway | DockerGateway | None = None,
+        execution_lock: TextIO | None = None,
     ) -> None:
         if gateway is None and data_origin != "injected":
             raise RuntimeError(
@@ -206,13 +209,33 @@ class AdaptiveSession:
         self.pause_reason = ""
         self.block_new_starts = False
         self.starter: Starter = self.gateway.starter
-        self._lock = (execution_root / ".lock").open("a", encoding="utf-8")
+        singularity = (
+            isinstance(self.gateway, DockerGateway) and self.gateway.backend == "singularity"
+        )
+        run = campaign_root.parent
+        managed = singularity and (run / "epochs").exists()
+        lock_path = (run / "execution" if managed else execution_root) / ".lock"
+        self._lock = execution_lock or take_execution_lock(lock_path)
         try:
-            fcntl.flock(self._lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise RuntimeError("Another controller owns this campaign.") from exc
-        self.ledger = _load_ledger(execution_root / "bridge.json")
-        self.controller = _controller(execution_root, _load_state(execution_root))
+            if (singularity and (run / "epochs").exists()
+                    and execution_root.resolve() != execution_epochs(run)[-1].resolve()):
+                raise DockerPaused("execution is archived; select the active continuation epoch")
+            identity = (
+                load_execution_identity(execution_root) if singularity else {}
+            )
+            continuation = identity.get("continuation", {})
+            if continuation:
+                with (campaign_root / "events.jsonl").open("rb") as journal:
+                    prefix = journal.read(continuation["journal_prefix_bytes"])
+                if hashlib.sha256(prefix).hexdigest() != continuation["journal_prefix_sha256"]:
+                    raise DockerPaused("campaign journal prefix differs from continuation evidence")
+            self.prior_issued = int(continuation.get("prior_issued", 0))
+            self.preemption_exemptions = frozenset(continuation.get("failure_guard_exemptions", []))
+            self.ledger = _load_ledger(execution_root / "bridge.json")
+            self.controller = _controller(execution_root, _load_state(execution_root))
+        except BaseException:
+            self.close()
+            raise
 
     def worker_alive(self, task: Mapping[str, Any], attempt: Mapping[str, Any]) -> bool:
         return self.gateway.alive(task, attempt)
@@ -430,7 +453,9 @@ class AdaptiveSession:
                     return "wall-clock limit reached; new evaluations were not started"
         failed_limit = identity.get("max_failed_evaluations")
         if isinstance(failed_limit, int) and not isinstance(failed_limit, bool):
-            count = unqualified_failure_count(self.campaign_root)
+            count = unqualified_failure_count(
+                self.campaign_root, exclude=self.preemption_exemptions
+            )
             if count >= failed_limit and (controller.active() or self.wants_dispatch()):
                 return (
                     f"{count} terminated unqualified evaluations reached "
@@ -470,6 +495,12 @@ class AdaptiveSession:
             return
         _write(path, {
             "failed_evaluations": unqualified_failure_count(self.campaign_root),
+            **(
+                {"failure_guard_count": unqualified_failure_count(
+                    self.campaign_root, exclude=self.preemption_exemptions
+                )}
+                if self.preemption_exemptions else {}
+            ),
             "max_failed_evaluations": _stored_limit(self.execution_root, "max_failed_evaluations"),
             "max_wall_seconds": _stored_limit(self.execution_root, "max_wall_seconds"),
             "reason": reason,
@@ -786,6 +817,9 @@ class AdaptiveSession:
                 continue
             request_map = cast(dict[str, object], request)
             request_id = request_map.get("request_id")
+            issued_index = request_map.get("issued_index")
+            if isinstance(issued_index, int) and issued_index < self.prior_issued:
+                continue
             if not isinstance(request_id, str) or request_id in requests:
                 continue
             self._remember(request_map, phase="reserved")
@@ -801,6 +835,8 @@ def prepare_execution(
     gateway: InjectedGateway | DockerGateway | None = None,
     max_wall_seconds: float | None = None,
     max_failed_evaluations: int | None = None,
+    continuation: Mapping[str, object] | None = None,
+    execution_lock: TextIO | None = None,
 ) -> AdaptiveSession:
     """Create the controller directory for a campaign that already exists."""
     if gateway is None and data_origin != "injected":
@@ -839,6 +875,8 @@ def prepare_execution(
     (execution_root / "inputs").mkdir()
     if docker_record is not None and canonical is not None:
         _write(execution_root / "baseline.json", canonical)
+        if continuation is not None:
+            docker_record["continuation"] = dict(continuation)
         write_execution_identity(execution_root, docker_record)
     identity = {
         "backend": gateway.backend if isinstance(gateway, DockerGateway) else "injected",
@@ -872,6 +910,7 @@ def prepare_execution(
         baseline,
         data_origin=data_origin,
         gateway=gateway,
+        execution_lock=execution_lock,
     )
 
 
@@ -1854,7 +1893,9 @@ def _timestamps(attempt: Mapping[str, Any]) -> dict[str, object]:
     return {"clock": "unknown", "completed": None, "started": None}
 
 
-def unqualified_failure_count(campaign_root: Path) -> int:
+def unqualified_failure_count(
+    campaign_root: Path, *, exclude: frozenset[str] = frozenset()
+) -> int:
     """Count told failure or ineligible results. Logs and unknown daemons are not scores."""
     from adaptive.state import read_events
 
@@ -1872,7 +1913,7 @@ def unqualified_failure_count(campaign_root: Path) -> int:
         request_id = body.get("request_id")
         if body.get("kind") not in {"failure", "ineligible"} or not isinstance(request_id, str):
             continue
-        if request_id in seen:
+        if request_id in seen or request_id in exclude:
             continue
         seen.add(request_id)
         count += 1

@@ -1,4 +1,4 @@
-# Small result fixtures
+# Results and preserved evidence
 
 `fake_sweep.csv` and `sweep.csv` are the placeholder tables used by the Euler fake workflow. They are not physical measurements.
 
@@ -52,3 +52,25 @@ file bound to another dataset is rejected. The historical comparison is under
 new directory. Package versions, newly measured CPU time and PNG bytes need not
 be identical; seed 0's gate and numerical CSVs remain the checks. No physical
 optimum, statistical significance or solver speedup is claimed.
+
+## Final real two-worker case-study export
+
+`adaptive-case-study/20261126T010519Z-2w-seed0/` contains the 48 attempted BO/Sobol evaluations,
+both frozen configs, the common pool, and a digest-bound manifest with source
+hashes, versions and elapsed records. It is a compact reporting snapshot, not a
+new replay experiment or raw solver verification bundle.
+
+BO best: 7.209920375398445; fixed Sobol best: 6.607535507414609.
+Each attempted 24 candidates with identical pool/model/configured resources.
+There were 22/21 accepted and 2/3 failures. Random was not run.
+The 9.1% score difference is one preliminary paired-seed outcome, not significance,
+a global optimum, a faster runtime, or proof of fewer required evaluations.
+
+```bash
+python3 scripts/summarize_adaptive_case.py --out /tmp/rydberg-case-NEW
+```
+
+The standard-library command recomputes summary tables and prefix best values
+from the compact export without fitting a model, contacting a runtime or opening
+the ignored source runs. It checks hashes and input structure, not the truth of
+the original field integrations. Keep original raw runs for stronger audits.

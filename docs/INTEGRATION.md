@@ -2,9 +2,11 @@
 
 The local high-level Docker closed loop is implemented: accepted openEMS
 reference/silicon results feed ask/tell, GP/qLogNEI and the next candidate.
-Real verification covers one ARM64 Docker worker. The fifteen-point measured
-comparison is complete; BO did not win on that table. Multi-worker software
-fixtures are separate evidence from a real multi-worker adaptive benchmark.
+Real Docker verification now includes two-worker BO and fixed-Sobol campaigns,
+each with 24 attempts. BO's best accepted score is 7.209920 vs 6.607536 for Sobol
+in one paired seed. This is a score comparison, not a clean scaling benchmark.
+The historical fifteen-point measured comparison remains separate; BO did not
+win on that table. See ADAPTIVE_SEARCH.md for the final case-study handoff.
 
 ## Ownership and persistence
 
@@ -68,8 +70,9 @@ may start; software transports remain visibly injected fixtures.
 
 `integration-demo --backend injected` is software only. The optional
 `integration-demo --backend docker` uses short fixture containers, not openEMS;
-its original ARM64 reviewed pin remains unchanged. This handoff validates new
-image selection with software transport, not actual AMD64 execution.
+its original ARM64 reviewed pin remains unchanged. Arbitrary Docker image/host
+combinations are not execution-validated. Euler's AMD64 Singularity single-case
+success is separate evidence, followed by an unsuccessful two-worker pilot.
 
 `openems-execute` is disabled legacy functionality. It does not describe the
 availability of `integration-run`. The separate native low-level adapter and
