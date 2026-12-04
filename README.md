@@ -1,148 +1,80 @@
 # Parallel Simulation and Optimization of Rydberg Sensor Cells
 
-EMA 759 course project investigating glass vapor-cell geometries for Rydberg quantum sensors using **openEMS** and **CHTC**.
+This repository explores glass vapor-cell geometries for Rydberg quantum sensors. openEMS is the intended electromagnetic solver. Independent designs can run in parallel. Adaptive search chooses later candidates from completed results.
 
-## Objective
+## What runs today
 
-Develop an automated simulation workflow to evaluate geometry variations and identify designs that improve sensor performance.
+| Path | Status |
+| --- | --- |
+| Synthetic adaptive search | Gaussian-process search, Sobol, random, and synchronous batches on analytic benchmarks. Reports are `SYNTHETIC`. |
+| Preliminary evaluator | `scripts/evaluate_slot.py` writes a preliminary `result.json`. Checked-in examples stay `optimization_ready: false`. |
+| Fixed-workload scheduler | Linux serial, fixed-batch, and dynamic refill for a list that is fixed before the run. The coarse-grid timing study is preserved below. It is not an adaptive-search result. |
+| Adaptive closed loop | The integration branch connects ask/tell to that executor. A fixture demo can exercise the loop without a solver. A real geometry search still needs an approved domain and a configured Linux host. |
+| Euler fake sweep | A local and Slurm placeholder workflow for development. It is not the geometry search. |
 
-## Approach
+A score from the synthetic suite is not a field-enhancement result. A simulator-logical second is not cluster time. Coarse-grid scheduling speedups are not evidence that a geometry search has found a better cell.
 
-- Parameterize cell geometries and run electromagnetic simulations in openEMS.
-- Execute independent simulations concurrently on CHTC.
-- Use dynamic scheduling to launch new simulations as resources become available.
-- Apply adaptive search to select new designs using completed simulation results.
-- Compare predefined and adaptive searches under matched simulation and resource budgets.
+## Install and run the synthetic demo
 
-Performance will be evaluated through design quality, simulation throughput, and total execution time.
+From a checkout of this repository, with Python 3.11 or newer:
 
-## Reference Design
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e . -r requirements.txt -r requirements-search.txt
+.venv/bin/python scripts/adaptive_search.py demo
+```
 
-The target device is a silicon photonic crystal receiver for Rydberg-atom RF sensing at 37.4 GHz, which concentrates the microwave field in a slot waveguide to strengthen coupling to the atoms ([Nature Communications Engineering, 2025](https://www.nature.com/articles/s44172-025-00408-3)).
+`demo` is a short Branin preset. It is not the five-seed suite and it does not run openEMS. The full comparison and the meaning of its times are in [docs/ADAPTIVE_SEARCH.md](docs/ADAPTIVE_SEARCH.md). A compact table of the already verified five-seed run is in [results/README.md](results/README.md). The scheduler and the adaptive closed loop are in [docs/INTEGRATION.md](docs/INTEGRATION.md).
 
-- Baseline geometry: triangular hole lattice (a = 2 mm, d = 1 mm) in 1.5 mm silicon (ε_r ≈ 11.7, assumed) with a 0.5 mm central slot, an 18 mm input taper, a 10-cell slow-wave transition, and 0.5 mm borosilicate windows on both faces.
-- Design variables: diameters and in-plane positions of holes near the slot, placement of the rows bordering the channel, and the coupler / slow-wave transition profile. 
-- Objective: maximize the Gaussian-weighted, volume-averaged |E_y|² over a fixed sensing region, normalized to a reference field and reported in dB.
-- Uniformity: tracked as a second objective to map the gain–uniformity tradeoff before setting a uniformity constraint.
+## Layout
 
-## Research Background
+| Path | Role |
+| --- | --- |
+| `optimization/adaptive/` | Search controller, synthetic benchmarks, reports, and the evaluator bridge |
+| `scripts/adaptive_search.py` | Command-line entry for that controller, including the Docker fixture demo |
+| `scripts/evaluate_slot.py` | Preliminary reference/silicon evaluator |
+| `scripts/openems_local.py` | Mac Docker doctor and one-baseline sensor smoke. See [docs/MAC_OPENEMS.md](docs/MAC_OPENEMS.md) |
+| `run_campaign.py`, `scripts/campaign.py` | Fixed-workload Linux scheduler |
+| `scripts/prepare_slot.py`, `build_slot.m`, `run_slot.py`, `compare_slot.m` | openEMS stages used by the evaluator |
+| `configs/slot_baseline.json` | Frozen baseline input. Its bytes are checked by the wrapper |
+| `simulations/patch_smoke.m`, `simulations/slot_case.m` | openEMS and reference models |
+| `scripts/sweep.py`, `slurm/` | Euler fake smoke and fixed-width concurrency checks |
+| `docs/ADAPTIVE_SEARCH.md` | Main search guide |
+| `docs/USER_GUIDE.md` | Euler fake-tool guide. It is not a required step for adaptive search |
+| `docs/campaigns.md` | Fixed-workload scheduler guide |
+| `results/` | Small checked-in fixtures, the synthetic summary, and preserved scheduler evidence |
 
-Based on the existing [Biehler Research project](https://github.com/JMillin/Biehler-Research).
+## Euler fake smoke
 
-## Team
+The shared development check is a fake Slurm smoke test, not a physical run. SSH to Euler, run `sinfo`, and submit from the repository root. `instruction` is an example of a course partition. Use the partition `sinfo` shows for the account.
 
-- Atharva Gado
-- Nick Nachtmann
-- Chenchen Wang
-- Don Lee
+```bash
+python3 scripts/sweep.py smoke --mode fake --cluster euler --partition instruction --time 00:30:00 --mem 2G
+```
 
-## Local single-task validation
+An earlier revision completed one Euler fake smoke test. The commands and the difference between a local demo and a cluster label are in the [user guide](docs/USER_GUIDE.md).
 
-The paired evaluator also supports direct execution on an x86_64 Linux host
-without Slurm. See [local setup and validation](docs/local-validation.md) for the
-user-level runtime installer, baseline verification command, and validation scope.
+## Fixed-workload scheduling evidence
 
-## Campaign scheduling and benchmarking
+`run_campaign.py` runs a list that is fixed before launch: serial execution, fixed batches, or dynamic refill. See [campaign usage](docs/campaigns.md) and [local validation](docs/local-validation.md).
 
-The [complete scheduling results](report/scheduling-results/summary.md) bring
-together baseline reproduction and all three benchmark studies, including
-English figures, interpretation, limitations, and links to local evidence.
-
-`run_campaign.py` supports serial execution, fixed batches, static block/cyclic
-queues, and dynamic refill,
-with persistent task state, explicit failure handling, and restart recovery.
-See [campaign usage and experiment design](docs/campaigns.md) for commands,
-the candidate/result interface, and metric definitions.
-
-The executor already calls the paired openEMS pipeline used in the real
-benchmarks. A [candidate/feedback file interface](docs/campaigns.md#task-input-and-lees-interface)
-is available for Lee's search code, with a documented round-based handoff.
-This branch's measured studies do not exercise Lee's algorithm. Separate
-[adaptive integration work](https://github.com/Atharva-Gado/rydberg-sensor-hpc/blob/feature/adaptive-scheduler-integration/docs/INTEGRATION.md)
-exists on another branch and has not been merged or validated here. This branch's
-dynamic FIFO dispatches a fixed candidate list; it does not generate new designs or
-accept candidates added during a campaign. The benchmark runs use a local Linux
-CPU server and do not measure CHTC, Slurm queue behavior, or GPU acceleration.
-
-The completed course-scale experiment ran four real evaluations per strategy
-with two slots, four solver threads per evaluation, and an eight-CPU budget:
+The completed course-scale experiment ran four real evaluations per strategy with two slots, four solver threads per evaluation, and an eight-CPU budget:
 
 | Strategy | Makespan | Speedup vs serial |
-|---|---:|---:|
+| --- | ---: | ---: |
 | Serial | 40.30 min | 1.00× |
 | Fixed batches | 23.51 min | 1.71× |
 | Dynamic refill | 20.15 min | 2.00× |
 
-Dynamic refill reduced makespan by 14.3% relative to fixed batches in this trial.
-All 12 evaluations completed successfully and all 16 software tests passed.
-See the [report and figures](report/scheduling-benchmark-v1/report.md) and
-[raw evidence](results/scheduling-benchmark-v1/README.md).
-These are coarse-grid scheduling results. One fixed-batch objective differed
-from serial by 0.0169%, exceeding the strict 0.01% consistency threshold; the
-report retains that failed check and the differing solver stopping steps.
+Dynamic refill reduced makespan by 14.3% relative to fixed batches in that trial. These are coarse-grid scheduling results. One fixed-batch objective differed from serial by 0.0169%, exceeding the strict 0.01% consistency threshold; the report retains that failed check. See the [report and figures](report/scheduling-benchmark-v1/report.md) and [raw evidence](results/scheduling-benchmark-v1/README.md).
 
-## Extended coarse-grid scheduling study
+## Still needed
 
-The v2 study completed **26 campaigns and 312 real evaluations** using six
-geometries, three input orders and two campaign repetitions per configuration.
-The reported scheduling comparison includes 24 campaigns using six slots ×
-eight solver threads on 48 physical CPU cores. Two alternative-allocation
-campaigns are shown separately as a [supplementary test](report/scheduling-benchmark-v2/summary.md#supplementary-allocation-test), outside the main conclusions. The table shows mean campaign time in minutes:
+| Owner | Input |
+| --- | --- |
+| Nick | Approved parameter names, units, ranges, and confirmation that the objective is maximize `mean_field_enhancement` |
+| Atharva | Container image, bind mounts, convergence, and the reference/silicon pair criterion |
+| Chenchen | A configured Linux or Slurm allocation for a real evaluator smoke |
+| Team and instructor | Whether a separate C++ / OpenMP / CUDA study is still required |
 
-| Input order | Batch | Static block | Static cyclic | Dynamic FIFO |
-|---|---:|---:|---:|---:|
-| grouped | 3.32 | 4.18 | 3.35 | 2.67 |
-| interleaved | 4.37 | 4.12 | 4.26 | 3.79 |
-| shuffled | 4.18 | 3.46 | 3.82 | 3.59 |
-
-Dynamic reduced mean makespan by 36.0% versus static block for grouped inputs.
-For the single fixed shuffled permutation tested, static block had a slightly
-lower observed mean than dynamic. The two coarse
-repetitions reuse that same permutation; they are not independent random orders.
-
-All 312 evaluations passed their solver stopping checks, and all 26 software
-tests passed. Two repetitions reveal substantial timing variation in some
-configurations and do not establish a general scheduling winner. The strict
-0.01% objective-consistency check failed (maximum difference 0.1214%); the report
-preserves that failure. These coarse geometries and meshes are for scheduling
-measurements only; fine-model experiments require explicit user approval.
-
-See the [results summary and presentation wording](report/scheduling-benchmark-v2/summary.md),
-[report and figures](report/scheduling-benchmark-v2/report.md),
-[parameter choices and protocol](docs/scheduling-study-v2.md), and
-[retained evidence](results/scheduling-benchmark-v2/README.md).
-
-## Single-run comparison at baseline mesh spacing
-
-The v3 experiment completed **13 campaigns and 156 evaluations** in approximately
-20 hours 3 minutes. It retains the v2 geometries, twelve-task workloads, three
-input orders and 48-core pool, changing only the global and slot mesh spacings
-to 0.125 mm and 0.0625 mm. Each configuration ran once; the following times are
-individual observations in minutes, without campaign averages or error bars.
-The reported scheduling comparison includes 12 campaigns using six slots and
-eight threads per task. The extra alternative-allocation campaign remains
-in the [supplementary test](report/scheduling-benchmark-v3/report.md#supplementary-allocation-test), outside the main conclusions.
-
-| Input order | Batch | Static block | Static cyclic | Dynamic FIFO |
-|---|---:|---:|---:|---:|
-| grouped | 78.22 | 101.99 | 79.28 | 77.32 |
-| interleaved | 107.44 | 98.83 | 108.86 | 95.15 |
-| shuffled | 100.65 | 91.45 | 79.63 | 99.57 |
-
-Dynamic reduced makespan relative to batch by 1.1%, 11.4% and 1.1%, respectively.
-It reduced grouped makespan by 24.2% relative to static block, while static
-cyclic had the lowest observed time for the single fixed shuffled permutation
-tested. No additional shuffled permutations were sampled on either mesh, so this
-ranking does not establish which policy is usually best for random input orders.
-The finer mesh does not reproduce every coarse-grid policy ranking or benefit.
-
-All 312 reference/silicon solves passed their stopping checks; raw inputs and
-objective records were audited. The strict 0.01% objective-consistency check
-failed with a maximum relative difference of 0.01735%, retained in the report.
-One run per configuration cannot establish statistical superiority. The baseline
-mesh spacing does not establish mesh convergence or restore the original
-baseline geometry.
-
-See the [completed report and English figures](report/scheduling-benchmark-v3/report.md),
-[v3 protocol](docs/scheduling-study-v3.md), and
-[retained evidence](results/scheduling-benchmark-v3/README.md).
+The group is Atharva Gado, Nick Nachtmann, Chenchen Wang, and Don Lee. The electromagnetic background is the [Biehler Research repository](https://github.com/JMillin/Biehler-Research).

@@ -1,5 +1,33 @@
-myserver.txt
+.venv/
+.venv-search/
+.ruff_cache/
+.pyright/
+.mypy_cache/
+build/
+dist/
+*.egg-info/
 __pycache__/
+*.pyc
+.DS_Store
+.cursor/
+
+# Private host notes and a user-level native runtime stay untracked.
+myserver.txt
 environment/
 logs/
+
+# Per-task Slurm output. collect.py can still merge results/parts/ into results/sweep.csv.
+results/parts/
+slurm/logs/*.out
+
+# Generated studies, batch directories, and local audit bundles stay on this machine.
+# The unanchored runs/ rule also covers scheduler outputs nested under other directories.
+/runs/
 runs/
+/analysis/
+/audit/
+
+# Private lab copies stay out of git even though HFSS support was removed.
+# Deleting these rules would expose untracked machine-specific files.
+simulations/hfss_config.json
+simulations/lab_hfss.py

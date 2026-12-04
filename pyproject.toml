@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rydberg-sensor-hpc"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Parallel design exploration for Rydberg vapor-cell simulations"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["optimization"]
+include = ["adaptive*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["optimization", "scripts", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyright]
+include = ["optimization", "scripts", "tests"]
+extraPaths = ["optimization", "scripts"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
