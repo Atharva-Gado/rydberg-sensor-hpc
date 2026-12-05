@@ -21,6 +21,16 @@ TERMINAL = {"completed", "failed"}
 STRATEGIES = ("serial", "batch", "static-block", "static-cyclic", "dynamic")
 
 
+def _measured_sum(values):
+    """Sum recorded durations. A null measurement stays null instead of failing the total."""
+    total = 0
+    for value in values:
+        if value is None or isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        total += value
+    return total
+
+
 def assigned_slots(count, workers, strategy):
     """Static workers keep private queues; only batch imposes a wave barrier."""
     if strategy == "static-cyclic":
@@ -99,10 +109,12 @@ def export_results(root, state):
         "cpu_seconds": cpu, "cpu_measurement_complete": complete_cpu,
         "cpu_utilization": cpu / (state["settings"]["cpu_budget"] * elapsed) if elapsed else 0,
         "failed_attempts": sum(a["status"] == "failed" for t in state["tasks"] for a in t["attempts"]),
-        "failed_wall_seconds": sum(a.get("wall_seconds", 0) for t in state["tasks"] for a in t["attempts"] if a["status"] == "failed"),
+        "failed_wall_seconds": _measured_sum(
+            a.get("wall_seconds") for t in state["tasks"] for a in t["attempts"] if a["status"] == "failed"),
         "interrupted_attempts": sum(a["status"] == "interrupted" for t in state["tasks"] for a in t["attempts"]),
         "total_attempts": sum(len(t["attempts"]) for t in state["tasks"]),
-        "retry_wall_seconds": sum(a.get("wall_seconds", 0) for t in state["tasks"] for a in t["attempts"][1:]),
+        "retry_wall_seconds": _measured_sum(
+            a.get("wall_seconds") for t in state["tasks"] for a in t["attempts"][1:]),
         "mean_queue_wait_seconds": (sum(r["queue_wait_seconds"] for r in rows if r["queue_wait_seconds"] is not None)
                                     / max(1, sum(r["queue_wait_seconds"] is not None for r in rows))),
         "best_objective": max((r["objective"] for r in rows if r["objective"] is not None), default=None),
