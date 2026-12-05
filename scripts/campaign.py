@@ -124,11 +124,17 @@ def export_results(root, state):
     return summary
 
 
+class _ExternalHandle:
+    def wait(self):
+        return 0
+
+
 class Controller:
     def __init__(self, root, state):
         self.root, self.state = root, state
         self.stop = False
         self.handles = {}
+        self.provider = None
 
     def save(self):
         write_json(self.root / "state.json", self.state)
@@ -146,9 +152,23 @@ class Controller:
         changed = False
         for task in self.active():
             attempt = task["attempts"][-1]
+            if self.provider is not None and hasattr(self.provider, "refresh"):
+                observation = self.provider.refresh(task, attempt)
+                if observation == "unknown":
+                    if attempt.get("infrastructure") != "unknown":
+                        attempt["infrastructure"] = "unknown"
+                        self.event("infrastructure_unknown", id=task["id"], slot_kept=True)
+                        changed = True
+                    continue
+                if attempt.get("infrastructure") == "unknown":
+                    attempt["infrastructure"] = "reachable"
+                    changed = True
             path = Path(attempt["directory"]) / "attempt.json"
             record = json.loads(path.read_text()) if path.exists() else None
-            live = alive(attempt["worker_pid"], attempt["worker_token"])
+            if self.provider is None:
+                live = alive(attempt["worker_pid"], attempt["worker_token"])
+            else:
+                live = self.provider.worker_alive(task, attempt)
             if record and record["status"] != "running" and not live:
                 attempt.update(record)
                 task["status"] = record["status"]
@@ -169,31 +189,73 @@ class Controller:
             self.save()
             export_results(self.root, self.state)
 
-    def launch(self, task, slot):
+    def launch(self, task, slot, starter=None):
         settings = self.state["settings"]
         if digest(json.loads(Path(task["config_path"]).read_text())) != task["config_sha256"]:
             raise ValueError(f"Input snapshot changed before dispatch: {task['id']}")
         directory = self.root / "cases" / task["id"] / f"attempt-{len(task['attempts'])+1:03d}"
-        directory.mkdir(parents=True, exist_ok=False)
-        cpus = settings["cpus"][slot*settings["threads"]:(slot+1)*settings["threads"]]
+        quota = settings.get("binding") == "docker_quota"
         command = [sys.executable, settings["evaluator"], task["config_path"], str(directory / "evaluation"),
                    "--execution-mode", settings["execution_mode"],
                    "--reference-timeout", str(settings["reference_timeout"]),
                    "--silicon-timeout", str(settings["silicon_timeout"])]
-        write_json(directory / "spec.json", {"command": command, "cpus": cpus,
-                    "attempt_dir": str(directory), "config": task["config_path"],
-                    "config_sha256": task["config_sha256"],
-                    "timeout_seconds": settings["case_timeout"]})
-        with (directory / "worker.log").open("x") as log:
-            handle = subprocess.Popen([sys.executable, str(PROJECT / "scripts/campaign_worker.py"),
-                                       str(directory / "spec.json")], stdout=log, stderr=subprocess.STDOUT,
-                                      start_new_session=True)
+        # Static campaigns keep a local worker. A session provider starts its own gateway worker.
+        if starter is None and not quota:
+            directory.mkdir(parents=True, exist_ok=False)
+            cpus = settings["cpus"][slot*settings["threads"]:(slot+1)*settings["threads"]]
+            write_json(directory / "spec.json", {"command": command, "cpus": cpus,
+                        "attempt_dir": str(directory), "config": task["config_path"],
+                        "config_sha256": task["config_sha256"],
+                        "timeout_seconds": settings["case_timeout"]})
+            with (directory / "worker.log").open("x") as log:
+                handle = subprocess.Popen([sys.executable, str(PROJECT / "scripts/campaign_worker.py"),
+                                           str(directory / "spec.json")], stdout=log, stderr=subprocess.STDOUT,
+                                          start_new_session=True)
+            attempt = {"directory": str(directory), "slot": slot, "cpus": cpus, "status": "running",
+                       "dispatched_at": time.time(), "worker_pid": handle.pid,
+                       "worker_token": process_token(handle.pid)}
+            task["attempts"].append(attempt)
+            task["status"] = "running"
+            self.handles[task["id"]] = handle
+            self.save()
+            self.event("started", id=task["id"], slot=slot, cpus=cpus, attempt=len(task["attempts"]))
+            return
+        reusable = quota and directory.is_dir() and (directory / "dispatch.json").is_file()
+        if directory.exists() and not reusable:
+            raise FileExistsError(f"Attempt directory already exists: {directory}")
+        if not directory.exists():
+            directory.mkdir(parents=True, exist_ok=False)
+        if quota:
+            cpus = [f"quota-{slot}"]
+        else:
+            cpus = settings["cpus"][slot*settings["threads"]:(slot+1)*settings["threads"]]
+        if not (directory / "spec.json").is_file():
+            write_json(directory / "spec.json", {"command": command, "cpus": cpus,
+                        "attempt_dir": str(directory), "config": task["config_path"],
+                        "config_sha256": task["config_sha256"],
+                        "timeout_seconds": settings["case_timeout"]})
+        extra = {}
+        if starter is None:
+            with (directory / "worker.log").open("x") as log:
+                handle = subprocess.Popen([sys.executable, str(PROJECT / "scripts/campaign_worker.py"),
+                                           str(directory / "spec.json")], stdout=log, stderr=subprocess.STDOUT,
+                                          start_new_session=True)
+            worker_pid = handle.pid
+            worker_token = process_token(handle.pid)
+            self.handles[task["id"]] = handle
+        else:
+            started = starter(directory, command, cpus)
+            worker_pid = started.get("pid")
+            worker_token = started["token"]
+            for key in ("backend", "container_id", "container_name", "memory", "resource_binding"):
+                if key in started:
+                    extra[key] = started[key]
+            self.handles[task["id"]] = _ExternalHandle()
         attempt = {"directory": str(directory), "slot": slot, "cpus": cpus, "status": "running",
-                   "dispatched_at": time.time(), "worker_pid": handle.pid,
-                   "worker_token": process_token(handle.pid)}
+                   "dispatched_at": time.time(), "worker_pid": worker_pid,
+                   "worker_token": worker_token, **extra}
         task["attempts"].append(attempt)
         task["status"] = "running"
-        self.handles[task["id"]] = handle
         self.save()
         self.event("started", id=task["id"], slot=slot, cpus=cpus, attempt=len(task["attempts"]))
 
@@ -208,6 +270,17 @@ class Controller:
         return pending
 
     def cancel(self):
+        if self.provider is not None and hasattr(self.provider, "cancel_running"):
+            self.provider.cancel_running()
+            deadline = time.monotonic() + 8
+            while self.active() and time.monotonic() < deadline:
+                self.poll()
+                time.sleep(0.1)
+            for handle in list(self.handles.values()):
+                handle.wait()
+            self.handles.clear()
+            self.poll()
+            return
         active = self.active()
         for task in active:
             a = task["attempts"][-1]
@@ -231,9 +304,40 @@ class Controller:
             handle.wait()
         self.poll()
 
-    def run(self):
+    def dispatch_once(self, provider=None):
+        """Poll, ask the session for more work, and launch free slots."""
+        if provider is not None:
+            self.provider = provider
         settings = self.state["settings"]
         limit = 1 if settings["strategy"] == "serial" else settings["workers"]
+        self.poll()
+        if provider is not None:
+            provider.sync(self)
+        active = self.active()
+        ready = self.ready()
+        if not active and not ready and (provider is None or not provider.wants_dispatch()):
+            return "idle"
+        used = {t["attempts"][-1]["slot"] for t in active}
+        starter = None if provider is None else provider.starter
+        for slot in range(settings["workers"]):
+            if len(active) >= limit:
+                break
+            if slot in used:
+                continue
+            eligible = self.ready(slot)
+            if not eligible:
+                continue
+            task = eligible[0]
+            self.launch(task, slot, starter)
+            active.append(task)
+            used.add(slot)
+        return "continue"
+
+    def run(self, provider=None):
+        settings = self.state["settings"]
+        limit = 1 if settings["strategy"] == "serial" else settings["workers"]
+        if provider is not None:
+            self.provider = provider
         self.state["status"] = "running"
         self.save()
         old = {}
@@ -243,21 +347,25 @@ class Controller:
             old[sig] = signal.signal(sig, stop)
         try:
             while not self.stop:
-                self.poll()
-                active = self.active()
-                ready = self.ready()
-                if not active and not ready:
-                    break
-                used = {t["attempts"][-1]["slot"] for t in active}
-                for slot in range(settings["workers"]):
-                    if len(active) >= limit:
+                if provider is not None:
+                    if self.dispatch_once(provider) == "idle":
                         break
-                    if slot not in used:
-                        eligible = self.ready(slot)
-                        if eligible:
-                            task = eligible[0]
-                            self.launch(task, slot)
-                            active.append(task)
+                else:
+                    self.poll()
+                    active = self.active()
+                    ready = self.ready()
+                    if not active and not ready:
+                        break
+                    used = {t["attempts"][-1]["slot"] for t in active}
+                    for slot in range(settings["workers"]):
+                        if len(active) >= limit:
+                            break
+                        if slot not in used:
+                            eligible = self.ready(slot)
+                            if eligible:
+                                task = eligible[0]
+                                self.launch(task, slot)
+                                active.append(task)
                 time.sleep(0.1)
         except BaseException:
             self.stop = True
