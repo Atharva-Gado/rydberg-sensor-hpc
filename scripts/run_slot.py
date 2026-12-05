@@ -14,10 +14,13 @@ def main():
     parser.add_argument("--timeout-seconds", type=int, required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--execution-mode", choices=("slurm", "local"), default="slurm")
+    parser.add_argument("--cpu-budget", type=int)
     args = parser.parse_args()
 
     if args.threads < 1 or args.timeout_seconds < 1:
         parser.error("Threads and timeout must be positive.")
+    if args.cpu_budget is not None and args.cpu_budget < 1:
+        parser.error("CPU budget must be a positive integer.")
 
     case_dir = Path(args.case_dir).resolve()
     if not (case_dir / "slot.xml").is_file():
@@ -38,7 +41,7 @@ def main():
         return
 
     try:
-        validate_resources(args.execution_mode, args.threads)
+        validate_resources(args.execution_mode, args.threads, args.cpu_budget)
     except ValueError as error:
         parser.error(str(error))
 

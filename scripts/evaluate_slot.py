@@ -92,6 +92,7 @@ def main():
     parser.add_argument("--reference-timeout", type=int, default=900)
     parser.add_argument("--silicon-timeout", type=int, default=3600)
     parser.add_argument("--execution-mode", choices=("slurm", "local"), default="slurm")
+    parser.add_argument("--cpu-budget", type=int)
     args = parser.parse_args()
 
     config_path = Path(args.config).resolve()
@@ -103,6 +104,8 @@ def main():
 
     if min(args.reference_timeout, args.silicon_timeout) < 1:
         parser.error("Timeouts must be positive.")
+    if args.cpu_budget is not None and args.cpu_budget < 1:
+        parser.error("CPU budget must be a positive integer.")
 
     with config_path.open() as stream:
         config = json.load(stream)
@@ -110,7 +113,7 @@ def main():
     numerics = config["numerics"]
     threads = numerics["threads"]
     try:
-        validate_resources(args.execution_mode, threads)
+        validate_resources(args.execution_mode, threads, args.cpu_budget)
     except ValueError as error:
         parser.error(str(error))
 
@@ -165,14 +168,17 @@ def main():
             stage = f"{mode}_solve"
             case_dir = output_dir / mode
 
-            run_command([
+            stage_command = [
                 sys.executable,
                 str(scripts / "run_slot.py"),
                 str(case_dir),
                 "--threads", str(threads),
                 "--timeout-seconds", str(timeout),
                 "--execution-mode", args.execution_mode,
-            ])
+            ]
+            if args.cpu_budget is not None:
+                stage_command.extend(["--cpu-budget", str(args.cpu_budget)])
+            run_command(stage_command)
 
             stage = f"{mode}_stopping_check"
             result["cases"][mode] = check_solver(case_dir, numerics)

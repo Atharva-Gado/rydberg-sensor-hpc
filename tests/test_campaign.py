@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from campaign_common import alive, process_token
-from campaign import assigned_slots
+from campaign import _measured_sum, assigned_slots
 
 
 class AssignmentTests(unittest.TestCase):
@@ -25,6 +25,11 @@ class AssignmentTests(unittest.TestCase):
                     self.assertEqual(len(slots), count)
                     loads = [slots.count(slot) for slot in range(workers)]
                     self.assertLessEqual(max(loads)-min(loads), 1)
+
+    def test_null_wall_time_stays_null_in_the_summary(self):
+        self.assertIsNone(_measured_sum([None]))
+        self.assertEqual(_measured_sum([]), 0)
+        self.assertEqual(_measured_sum([1, 2]), 3)
 
 
 @unittest.skipUnless(sys.platform == "linux", "Executor integration tests require Linux")

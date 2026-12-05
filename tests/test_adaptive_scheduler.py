@@ -331,6 +331,73 @@ class LoopTests(unittest.TestCase):
             self.assertGreaterEqual(int(str(viewed["failed"])), 1)
             session.close()
 
+    def test_run_session_dispatches_gateway_worker_from_empty_tasks(self) -> None:
+        scripts = str((ROOT / "scripts").resolve())
+        if scripts not in sys.path:
+            sys.path.insert(0, scripts)
+        import campaign as campaign_module
+        from adaptive import scheduler_loop as loop
+
+        self.assertEqual(
+            Path(loop.__file__).resolve(),
+            (ROOT / "optimization" / "adaptive" / "scheduler_loop.py").resolve(),
+        )
+        self.assertEqual(
+            Path(campaign_module.__file__).resolve(),
+            (ROOT / "scripts" / "campaign.py").resolve(),
+        )
+
+        class _FinishingGateway(InjectedGateway):
+            def refresh(self, task, attempt):
+                if self.alive(task, {"worker_token": "injected"}):
+                    parameters = task["parameters"]
+                    self.finish(task, _result(parameters, 1.5), attempt_status="completed")
+                return super().refresh(task, attempt)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            campaign = create_campaign(
+                _config("run-session", budget=1, concurrency=1, warmup=1),
+                root / "campaign",
+            )
+            session = prepare_execution(
+                campaign.root,
+                root / "execution",
+                _baseline(),
+                data_origin="injected",
+                gateway=_FinishingGateway(),
+            )
+            try:
+                initial_ids = {task["id"] for task in session.controller.state["tasks"]}
+                self.assertEqual(initial_ids, set())
+                bridge_path = root / "execution" / "bridge.json"
+                self.assertEqual(json.loads(bridge_path.read_text(encoding="utf-8"))["requests"], {})
+                calls: list[str] = []
+                original = campaign_module.subprocess.Popen
+
+                def _guard(args, *pos, **kwargs):
+                    rendered = args if isinstance(args, str) else " ".join(str(part) for part in args)
+                    calls.append(rendered)
+                    if "campaign_worker.py" in rendered:
+                        raise AssertionError("local campaign_worker.py was started")
+                    return original(args, *pos, **kwargs)
+
+                campaign_module.subprocess.Popen = _guard
+                try:
+                    code = session.controller.run(session)
+                finally:
+                    campaign_module.subprocess.Popen = original
+                self.assertEqual(code, 0)
+                self.assertGreaterEqual(session.gateway.starts, 1)
+                self.assertFalse(any("campaign_worker.py" in call for call in calls))
+                requests = json.loads(bridge_path.read_text(encoding="utf-8"))["requests"]
+                self.assertGreaterEqual(len(requests), 1)
+                new_ids = {str(record["task_id"]) for record in requests.values()}
+                self.assertTrue(new_ids.isdisjoint(initial_ids))
+                self.assertTrue(new_ids <= {task["id"] for task in session.controller.state["tasks"]})
+            finally:
+                session.close()
+
 
 class CommandTests(unittest.TestCase):
     def test_doctor_and_smoke_do_not_create_a_run(self) -> None:
